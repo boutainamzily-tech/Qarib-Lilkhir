@@ -1,0 +1,392 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#174d40">
+  <title>Qarib — Good Within Reach</title>
+
+  <style>
+    :root {
+      --green: #174d40;
+      --green-dark: #10392f;
+      --cream: #faf8f1;
+      --ink: #203c34;
+      --muted: #62736a;
+      --line: #dedfd4;
+      --gold: #f0cf83;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--cream);
+      color: var(--ink);
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      line-height: 1.65;
+    }
+    button, select { font: inherit; }
+    button, a { -webkit-tap-highlight-color: transparent; }
+    a { color: inherit; }
+    button { cursor: pointer; }
+    :focus-visible { outline: 3px solid #b67824; outline-offset: 5px; }
+    .shell { width: min(1120px, 90%); margin-inline: auto; }
+
+    header {
+      border-bottom: 1px solid var(--line);
+      background: var(--cream);
+    }
+    .header-inner {
+      min-height: 90px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+    }
+    .brand { text-decoration: none; font-weight: 850; font-size: 29px; }
+    .brand span { color: #b37829; }
+    nav { display: flex; align-items: center; gap: 24px; }
+    nav a { text-decoration: none; font-size: 14px; font-weight: 650; }
+    .language {
+      background: transparent;
+      border: 1px solid var(--line);
+      border-radius: 30px;
+      padding: 9px 18px;
+      color: var(--green);
+    }
+
+    .hero {
+      display: grid;
+      grid-template-columns: 1.15fr 1fr;
+      gap: 64px;
+      align-items: center;
+      padding-block: 85px;
+    }
+    .eyebrow {
+      text-transform: uppercase;
+      letter-spacing: .12em;
+      font-weight: 750;
+      font-size: 12px;
+      color: var(--green);
+    }
+    h1 {
+      font-size: clamp(42px, 5.5vw, 70px);
+      line-height: 1.12;
+      letter-spacing: -.045em;
+      margin: 22px 0;
+      font-weight: 800;
+    }
+    h1 span { color: #a16b25; }
+    .intro { color: var(--muted); font-size: 18px; max-width: 540px; }
+    .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 30px; }
+    .button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      text-decoration: none;
+      padding: 13px 22px;
+      border-radius: 9px;
+      font-weight: 700;
+      border: 1px solid var(--green);
+    }
+    .primary { background: var(--green); color: white; }
+    .primary:hover { background: var(--green-dark); }
+    .secondary { color: var(--green); background: transparent; }
+    .note { font-size: 13px; color: var(--muted); margin-top: 18px; }
+
+    .preview {
+      background: var(--green);
+      color: white;
+      border-radius: 25px;
+      padding: 32px;
+      box-shadow: 15px 15px 0 #e9e7d9;
+    }
+    .preview-top { display: flex; justify-content: space-between; gap: 12px; }
+    .preview-label { color: #d4e5d6; font-size: 13px; }
+    .demo-tag {
+      background: #ffffff18;
+      border: 1px solid #ffffff35;
+      border-radius: 20px;
+      padding: 3px 10px;
+      font-size: 11px;
+    }
+    .preview h2 { font-size: 29px; line-height: 1.3; margin: 22px 0; }
+    .example {
+      background: #fff;
+      color: var(--ink);
+      padding: 20px;
+      border-radius: 14px;
+      margin-top: 14px;
+    }
+    .example small { color: var(--muted); }
+    .example h3 { font-size: 17px; margin: 8px 0; }
+    .example p { margin: 0; font-size: 13px; color: var(--muted); }
+    .category { color: #346850; font-size: 12px; font-weight: 750; }
+
+    section.content { padding-block: 55px; border-top: 1px solid var(--line); }
+    .section-head { max-width: 650px; margin-bottom: 30px; }
+    .section-head h2 { font-size: 34px; line-height: 1.25; margin: 12px 0; }
+    .section-head p { color: var(--muted); }
+    .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+    .card {
+      padding: 28px;
+      border: 1px solid var(--line);
+      border-radius: 15px;
+      background: #fffdf8;
+    }
+    .number { color: #a16b25; font-size: 14px; font-weight: 800; }
+    .card h3 { font-size: 20px; margin: 15px 0 8px; }
+    .card p { color: var(--muted); font-size: 15px; margin: 0; }
+
+    .development {
+      border: 1px dashed #c4cabd;
+      background: #eff1e7;
+      border-radius: 15px;
+      padding: 28px;
+      scroll-margin-top: 25px;
+    }
+    .development h2 { margin: 0 0 12px; font-size: 25px; }
+    .development p { color: var(--muted); margin: 0; }
+    footer { padding-block: 30px; color: var(--muted); font-size: 13px; }
+    [dir="rtl"] h1 { letter-spacing: 0; line-height: 1.4; }
+    [dir="rtl"] .eyebrow { letter-spacing: 0; }
+
+    @media (max-width: 800px) {
+      .hero { grid-template-columns: 1fr; gap: 40px; padding-block: 45px; }
+      .grid { grid-template-columns: 1fr; }
+      nav a { display: none; }
+      .preview { padding: 25px; box-shadow: 8px 8px 0 #e9e7d9; }
+      .section-head h2 { font-size: 28px; }
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      html { scroll-behavior: smooth; }
+    }
+  </style>
+</head>
+
+<body>
+  <header>
+    <div class="shell header-inner">
+      <a href="/" class="brand" aria-label="Qarib home">
+        <span aria-hidden="true">✦</span>
+        <span data-i18n="brand">Qarib</span>
+      </a>
+      <nav aria-label="Main navigation">
+        <a href="#how" data-i18n="navHow">How it works</a>
+        <a href="#community" data-i18n="navCommunity">Our community</a>
+        <button class="language" id="languageButton" type="button">العربية</button>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <div class="shell hero">
+      <div>
+        <div class="eyebrow" data-i18n="eyebrow">Small acts. Real connections.</div>
+        <h1>
+          <span data-i18n="headlineOne">Good is closer</span><br>
+          <span data-i18n="headlineTwo">than you think.</span>
+        </h1>
+        <p class="intro" data-i18n="intro">
+          Connect with people, charities and restaurants to offer help,
+          volunteer your time, or find support nearby. In Ramadan and beyond.
+        </p>
+        <div class="actions">
+          <a class="button primary" href="#explore" data-i18n="helpButton">
+            Find a way to help
+          </a>
+          <a class="button secondary" href="#explore" data-i18n="supportButton">
+            I need support
+          </a>
+        </div>
+        <p class="note" data-i18n="heroNote">
+          Give your time, share essentials, or help a meal reach someone.
+        </p>
+      </div>
+
+      <aside class="preview" aria-labelledby="previewHeading">
+        <div class="preview-top">
+          <span class="preview-label" data-i18n="previewLabel">What helping can look like</span>
+          <span class="demo-tag" data-i18n="demoTag">Illustrative examples</span>
+        </div>
+        <h2 id="previewHeading" data-i18n="previewHeading">
+          Different ways to give. One place to connect.
+        </h2>
+
+        <article class="example">
+          <span class="category" data-i18n="exampleOneCategory">VOLUNTEER YOUR TIME</span>
+          <h3 data-i18n="exampleOneTitle">An hour to pack food baskets</h3>
+          <p data-i18n="exampleOneText">A local charity can invite volunteers for a specific task.</p>
+        </article>
+
+        <article class="example">
+          <span class="category" data-i18n="exampleTwoCategory">SHARE A MEAL</span>
+          <h3 data-i18n="exampleTwoTitle">A warm meal along your journey</h3>
+          <p data-i18n="exampleTwoText">A restaurant can offer meals for collection at a fixed location.</p>
+        </article>
+      </aside>
+    </div>
+
+    <section class="content" id="how">
+      <div class="shell">
+        <div class="section-head">
+          <div class="eyebrow" data-i18n="howLabel">A clear path from care to action</div>
+          <h2 data-i18n="howHeading">Help that reaches its destination.</h2>
+        </div>
+        <div class="grid">
+          <article class="card">
+            <span class="number">01</span>
+            <h3 data-i18n="stepOneTitle">Share a need or an offer</h3>
+            <p data-i18n="stepOneText">Explain what is needed, where, and when someone can help.</p>
+          </article>
+          <article class="card">
+            <span class="number">02</span>
+            <h3 data-i18n="stepTwoTitle">Find the right connection</h3>
+            <p data-i18n="stepTwoText">Choose opportunities that fit your location, time and ability.</p>
+          </article>
+          <article class="card">
+            <span class="number">03</span>
+            <h3 data-i18n="stepThreeTitle">Follow through together</h3>
+            <p data-i18n="stepThreeText">Coordinate the help and confirm when it has been received.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="content" id="community">
+      <div class="shell">
+        <div class="section-head">
+          <h2 data-i18n="communityHeading">Everyone has something to give.</h2>
+          <p data-i18n="communityText">
+            A community for individuals, charities, restaurants and volunteer couriers.
+          </p>
+        </div>
+        <div class="development" id="explore" tabindex="-1">
+          <h2 data-i18n="developmentTitle">We are building Qarib.</h2>
+          <p data-i18n="developmentText">
+            This is an early development preview. Accounts, listings and reservations
+            are not available yet. The examples above are not real offers.
+          </p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="shell">
+    <span data-i18n="footer">Qarib — Good within reach. In Ramadan and throughout the year.</span>
+  </footer>
+
+  <script>
+    const translations = {
+      en: {
+        brand: "Qarib",
+        navHow: "How it works",
+        navCommunity: "Our community",
+        eyebrow: "Small acts. Real connections.",
+        headlineOne: "Good is closer",
+        headlineTwo: "than you think.",
+        intro: "Connect with people, charities and restaurants to offer help, volunteer your time, or find support nearby. In Ramadan and beyond.",
+        helpButton: "Find a way to help",
+        supportButton: "I need support",
+        heroNote: "Give your time, share essentials, or help a meal reach someone.",
+        previewLabel: "What helping can look like",
+        demoTag: "Illustrative examples",
+        previewHeading: "Different ways to give. One place to connect.",
+        exampleOneCategory: "VOLUNTEER YOUR TIME",
+        exampleOneTitle: "An hour to pack food baskets",
+        exampleOneText: "A local charity can invite volunteers for a specific task.",
+        exampleTwoCategory: "SHARE A MEAL",
+        exampleTwoTitle: "A warm meal along your journey",
+        exampleTwoText: "A restaurant can offer meals for collection at a fixed location.",
+        howLabel: "A clear path from care to action",
+        howHeading: "Help that reaches its destination.",
+        stepOneTitle: "Share a need or an offer",
+        stepOneText: "Explain what is needed, where, and when someone can help.",
+        stepTwoTitle: "Find the right connection",
+        stepTwoText: "Choose opportunities that fit your location, time and ability.",
+        stepThreeTitle: "Follow through together",
+        stepThreeText: "Coordinate the help and confirm when it has been received.",
+        communityHeading: "Everyone has something to give.",
+        communityText: "A community for individuals, charities, restaurants and volunteer couriers.",
+        developmentTitle: "We are building Qarib.",
+        developmentText: "This is an early development preview. Accounts, listings and reservations are not available yet. The examples above are not real offers.",
+        footer: "Qarib — Good within reach. In Ramadan and throughout the year."
+      },
+      ar: {
+        brand: "قريب للخير",
+        navHow: "كيف يعمل؟",
+        navCommunity: "مجتمعنا",
+        eyebrow: "مبادرات صغيرة، وأثر يصل.",
+        headlineOne: "الخير أقرب",
+        headlineTwo: "مما تتصور.",
+        intro: "نربط الأفراد والجمعيات والمطاعم لتقديم المساعدة والتطوع والعثور على الدعم القريب، في رمضان وطوال العام.",
+        helpButton: "أريد المساعدة",
+        supportButton: "أحتاج إلى مساعدة",
+        heroNote: "ساهم بوقتك، أو شارك احتياجات أساسية، أو ساعد في إيصال وجبة.",
+        previewLabel: "صور من المساعدة",
+        demoTag: "أمثلة توضيحية",
+        previewHeading: "طرق متعددة للعطاء، ومكان واحد للتواصل.",
+        exampleOneCategory: "تطوع بوقتك",
+        exampleOneTitle: "ساعة لتجهيز سلال غذائية",
+        exampleOneText: "يمكن لجمعية محلية دعوة متطوعين لإنجاز مهمة محددة.",
+        exampleTwoCategory: "شارك وجبة",
+        exampleTwoTitle: "وجبة دافئة أثناء رحلتك",
+        exampleTwoText: "يمكن لمطعم توفير وجبات للاستلام من نقطة ثابتة.",
+        howLabel: "من الرغبة في المساعدة إلى العمل",
+        howHeading: "مساعدة تصل إلى وجهتها.",
+        stepOneTitle: "انشر طلبًا أو عرضًا",
+        stepOneText: "وضح نوع المساعدة المطلوبة أو المتاحة، والمكان والوقت المناسبين.",
+        stepTwoTitle: "اعثر على الفرصة المناسبة",
+        stepTwoText: "اختر فرص المساعدة التي تناسب موقعك ووقتك وقدرتك.",
+        stepThreeTitle: "تابع حتى تكتمل المساعدة",
+        stepThreeText: "نسق مع الطرف الآخر، وأكد وصول المساعدة عند إتمامها.",
+        communityHeading: "لكل شخص ما يستطيع تقديمه.",
+        communityText: "مجتمع يجمع الأفراد والجمعيات والمطاعم والمتطوعين بالتوصيل.",
+        developmentTitle: "نعمل على بناء قريب للخير.",
+        developmentText: "هذه معاينة أولية قيد التطوير. الحسابات والإعلانات والحجوزات غير متاحة بعد، والأمثلة المعروضة ليست عروضًا حقيقية.",
+        footer: "قريب للخير — في رمضان وطوال العام."
+      }
+    };
+
+    let language = "en";
+
+    try {
+      const saved = localStorage.getItem("qarib-language");
+      if (saved === "ar" || saved === "en") language = saved;
+    } catch {}
+
+    function applyLanguage() {
+      const arabic = language === "ar";
+      document.documentElement.lang = language;
+      document.documentElement.dir = arabic ? "rtl" : "ltr";
+      document.title = arabic
+        ? "قريب للخير — الخير أقرب إليك"
+        : "Qarib — Good Within Reach";
+
+      document.querySelectorAll("[data-i18n]").forEach(element => {
+        const key = element.dataset.i18n;
+        element.textContent = translations[language][key];
+      });
+
+      const button = document.getElementById("languageButton");
+      button.textContent = arabic ? "English" : "العربية";
+      button.lang = arabic ? "en" : "ar";
+      button.setAttribute("aria-label", arabic ? "Switch to English" : "التبديل إلى العربية");
+      document.querySelector("nav").setAttribute(
+        "aria-label", arabic ? "التنقل الرئيسي" : "Main navigation"
+      );
+      document.querySelector(".brand").setAttribute(
+        "aria-label", arabic ? "الصفحة الرئيسية لقريب للخير" : "Qarib home"
+      );
+    }
+
+    document.getElementById("languageButton").addEventListener("click", () => {
+      language = language === "en" ? "ar" : "en";
+      try { localStorage.setItem("qarib-language", language); } catch {}
+      applyLanguage();
+    });
+
+    applyLanguage();
+  </script>
+</body>
+</html>
