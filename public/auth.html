@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#174d40">
+  <title>Join Qarib</title>
+  <link rel="stylesheet" href="/auth.css">
+  <script src="/auth.js" defer></script>
+</head>
+
+<body>
+  <header class="site-header">
+  <a class="brand" href="/">
+    <span aria-hidden="true">✦</span>
+    <span data-i18n="brand">Qarib</span>
+  </a>
+
+  <div class="header-actions">
+    <button id="languageButton" class="language-button" type="button">
+      العربية
+    </button>
+
+    <details id="profileMenu" class="profile-menu" hidden>
+      <summary>
+        <span id="headerAvatar" class="profile-avatar" aria-hidden="true"></span>
+        <span id="headerName" class="profile-name"></span>
+        <span aria-hidden="true">▾</span>
+      </summary>
+
+      <div class="profile-dropdown">
+        <a href="#accountArea" id="profileAccountLink">My account</a>
+        <button id="headerLogout" type="button">Sign out</button>
+      </div>
+    </details>
+  </div>
+</header>
+
+  <main class="auth-layout">
+    <section class="intro-panel" aria-labelledby="introTitle">
+      <p class="eyebrow" data-i18n="eyebrow">GOOD WITHIN REACH</p>
+
+      <h1 id="introTitle" data-i18n="introTitle">
+        Your next act of kindness starts here.
+      </h1>
+
+      <p data-i18n="introText">
+        Join as an individual, charity or restaurant. Offer help,
+        find support and connect with your community.
+      </p>
+
+      <div class="intro-note">
+        <span aria-hidden="true">✦</span>
+        <p data-i18n="introNote">
+          In Ramadan and throughout the year.
+        </p>
+      </div>
+
+      <a class="back-link" href="/" data-i18n="backHome">
+        Back to home
+      </a>
+    </section>
+
+    <section class="form-panel" aria-labelledby="formTitle">
+      <div id="authArea">
+        <div class="mode-switch" aria-label="Account options">
+          <button
+            id="registerTab"
+            type="button"
+            aria-pressed="true"
+            data-i18n="registerTab">
+            Create account
+          </button>
+
+          <button
+            id="loginTab"
+            type="button"
+            aria-pressed="false"
+            data-i18n="loginTab">
+            Sign in
+          </button>
+        </div>
+
+        <h2 id="formTitle" data-i18n="registerTitle">
+          Welcome to Qarib
+        </h2>
+
+        <p id="formSubtitle" class="form-subtitle"
+           data-i18n="registerSubtitle">
+          Create your account to get started.
+        </p>
+
+        <p id="formMessage" class="message"
+           role="status" aria-live="polite"></p>
+
+        <form id="registerForm">
+          <fieldset class="account-types">
+            <legend data-i18n="accountType">Account type</legend>
+
+            <label class="type-option">
+              <input
+                type="radio"
+                name="accountType"
+                value="individual"
+                checked
+                required>
+              <span data-i18n="individual">Individual</span>
+            </label>
+
+            <label class="type-option">
+              <input
+                type="radio"
+                name="accountType"
+                value="charity">
+              <span data-i18n="charity">Charity</span>
+            </label>
+
+            <label class="type-option">
+              <input
+                type="radio"
+                name="accountType"
+                value="restaurant">
+              <span data-i18n="restaurant">Restaurant</span>
+            </label>
+          </fieldset>
+
+          <label for="registerName" data-i18n="nameLabel">
+            Your name or organization name
+          </label>
+          <input
+            id="registerName"
+            name="name"
+            type="text"
+            autocomplete="name"
+            minlength="2"
+            maxlength="100"
+            required>
+
+          <label for="registerEmail" data-i18n="emailLabel">
+            Email
+          </label>
+          <input
+            id="registerEmail"
+            name="email"
+            type="email"
+            autocomplete="email"
+            maxlength="254"
+            dir="ltr"
+            required>
+
+          <label for="registerPassword" data-i18n="passwordLabel">
+            Password
+          </label>
+          <input
+            id="registerPassword"
+            name="password"
+            type="password"
+            autocomplete="new-password"
+            minlength="12"
+            maxlength="128"
+            aria-describedby="passwordHelp"
+            dir="ltr"
+            required>
+
+          <p id="passwordHelp" class="field-help"
+             data-i18n="passwordHelp">
+            Use between 12 and 128 characters.
+          </p>
+
+          <div class="field-grid">
+            <div>
+              <label for="registerCountry" data-i18n="countryLabel">
+                Country
+              </label>
+              <input
+                id="registerCountry"
+                name="country"
+                type="text"
+                autocomplete="country-name"
+                maxlength="100"
+                required>
+            </div>
+
+            <div>
+              <label for="registerCity" data-i18n="cityLabel">
+                City
+              </label>
+              <input
+                id="registerCity"
+                name="city"
+                type="text"
+                autocomplete="address-level2"
+                maxlength="100"
+                required>
+            </div>
+          </div>
+
+          <fieldset class="volunteer-options">
+            <legend data-i18n="volunteerLegend">
+              How would you like to help? Optional
+            </legend>
+
+            <label class="checkbox-option">
+              <input
+                id="registerVolunteer"
+                name="volunteer"
+                type="checkbox">
+              <span data-i18n="volunteerOption">
+                I would like to volunteer my time
+              </span>
+            </label>
+
+            <label class="checkbox-option">
+              <input
+                id="registerCourier"
+                name="courier"
+                type="checkbox">
+              <span data-i18n="courierOption">
+                I can volunteer with deliveries
+              </span>
+            </label>
+          </fieldset>
+
+          <p class="field-help" data-i18n="verificationNote">
+            Creating an organization account does not give it
+            verified status.
+          </p>
+
+          <button class="submit-button" type="submit"
+                  data-i18n="createAccount">
+            Create account
+          </button>
+        </form>
+
+        <form id="loginForm" hidden>
+          <label for="loginEmail" data-i18n="emailLabel">
+            Email
+          </label>
+          <input
+            id="loginEmail"
+            name="email"
+            type="email"
+            autocomplete="email"
+            maxlength="254"
+            dir="ltr"
+            required>
+
+          <label for="loginPassword" data-i18n="passwordLabel">
+            Password
+          </label>
+          <input
+            id="loginPassword"
+            name="password"
+            type="password"
+            autocomplete="current-password"
+            maxlength="128"
+            dir="ltr"
+            required>
+
+          <button class="submit-button" type="submit"
+                  data-i18n="signIn">
+            Sign in
+          </button>
+        </form>
+      </div>
+
+      <section id="accountArea" hidden aria-labelledby="accountTitle">
+        <p class="eyebrow" data-i18n="accountEyebrow">
+          YOUR ACCOUNT
+        </p>
+
+        <h2 id="accountTitle" data-i18n="accountTitle">
+          You are signed in
+        </h2>
+
+        <p id="accountMessage" class="message"
+           role="status" aria-live="polite"></p>
+<section class="avatar-editor" aria-labelledby="avatarEditorTitle">
+  <h3 id="avatarEditorTitle">Profile picture</h3>
+
+  <img
+    id="profilePhoto"
+    alt="Profile picture"
+    width="96"
+    height="96"
+    hidden>
+
+  <label id="avatarFileLabel" for="avatarFile">
+    Choose a photo or organization logo
+  </label>
+
+  <input
+    id="avatarFile"
+    type="file"
+    accept="image/jpeg,image/png,image/webp"
+    aria-describedby="avatarHelp">
+
+  <p id="avatarHelp" class="field-help">
+    JPG, PNG or WebP. Maximum original size: 5 MB.
+  </p>
+
+  <button id="removeAvatar" type="button" hidden>
+    Remove picture
+  </button>
+
+  <p id="avatarMessage" role="status" aria-live="polite"></p>
+</section>
+        <dl class="account-details">
+          <dt data-i18n="profileName">Name</dt>
+          <dd id="profileName"></dd>
+
+          <dt data-i18n="emailLabel">Email</dt>
+          <dd id="profileEmail" dir="ltr"></dd>
+
+          <dt data-i18n="accountType">Account type</dt>
+          <dd id="profileType"></dd>
+
+          <dt data-i18n="locationLabel">Location</dt>
+          <dd id="profileLocation"></dd>
+        </dl>
+
+        <p class="field-help" data-i18n="accountNext">
+          Your account is ready. Help requests, offers and meal
+          reservations are the next features being developed.
+        </p>
+
+        <a class="home-button" href="/" data-i18n="backHome">
+          Back to home
+        </a>
+
+        <button id="logoutButton" class="logout-button"
+                type="button" data-i18n="signOut">
+          Sign out
+        </button>
+      </section>
+
+      <noscript>
+        <p>
+          JavaScript is required for registration and sign-in.
+          يلزم تفعيل JavaScript للتسجيل وتسجيل الدخول.
+        </p>
+      </noscript>
+    </section>
+  </main>
+  <script src="/avatar.js" defer></script>
+</body>
+</html>

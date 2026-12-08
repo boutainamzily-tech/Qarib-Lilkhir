@@ -161,6 +161,116 @@
     @media (prefers-reduced-motion: no-preference) {
       html { scroll-behavior: smooth; }
     }
+    [hidden] {
+  display: none !important;
+}
+
+#homeAccount {
+  position: relative;
+}
+
+#homeAccount #homeSignIn {
+  display: inline-block;
+}
+
+#homeProfile summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px 5px 5px;
+  border: 1px solid var(--line);
+  border-radius: 30px;
+  background: white;
+  cursor: pointer;
+  list-style: none;
+}
+
+#homeProfile summary::-webkit-details-marker {
+  display: none;
+}
+
+#homeAvatar {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--green);
+  color: white;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+#homeName {
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+#homeAccount .home-profile-dropdown {
+  position: absolute;
+  inset-inline-end: 0;
+  top: calc(100% + 10px);
+  z-index: 30;
+  width: 210px;
+  padding: 7px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: white;
+  box-shadow: 0 12px 30px #10392f18;
+}
+
+#homeAccount .home-profile-dropdown a,
+#homeAccount .home-profile-dropdown button {
+  display: block;
+  width: 100%;
+  padding: 11px 13px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ink);
+  text-align: start;
+  text-decoration: none;
+  font: inherit;
+  font-size: 14px;
+}
+
+#homeAccount .home-profile-dropdown a:hover,
+#homeAccount .home-profile-dropdown button:hover {
+  background: var(--cream);
+}
+
+#homeAccountMessage {
+  font-size: 12px;
+  color: #923728;
+  margin: 0;
+}
+
+#homeAccountMessage:not(:empty) {
+  padding: 8px;
+}
+
+@media (max-width: 600px) {
+  #homeName {
+    display: none;
+  }
+
+  .header-inner {
+    flex-wrap: wrap;
+    padding-block: 14px;
+  }
+
+  .header-inner nav {
+    gap: 10px;
+  }
+
+  #homeSignIn {
+    font-size: 12px;
+  }
+}
   </style>
 </head>
 
@@ -172,6 +282,23 @@
         <span data-i18n="brand">Qarib</span>
       </a>
       <nav aria-label="Main navigation">
+        <div id="homeAccount">
+  <a href="/auth.html" id="homeSignIn">Sign in / Create account</a>
+
+  <details id="homeProfile" hidden>
+    <summary>
+      <span id="homeAvatar" aria-hidden="true"></span>
+      <span id="homeName"></span>
+      <span aria-hidden="true">▾</span>
+    </summary>
+
+    <div class="home-profile-dropdown">
+      <a href="/auth.html" id="homeMyAccount">My account</a>
+      <button type="button" id="homeLogout">Sign out</button>
+      <p id="homeAccountMessage" role="status"></p>
+    </div>
+  </details>
+</div>
         <a href="#how" data-i18n="navHow">How it works</a>
         <a href="#community" data-i18n="navCommunity">Our community</a>
         <button class="language" id="languageButton" type="button">العربية</button>
@@ -388,5 +515,107 @@
 
     applyLanguage();
   </script>
+  <script>
+(() => {
+  const get = id => document.getElementById(id);
+  let account = null;
+  let loading = true;
+  let signingOut = false;
+
+  function renderHeaderAccount() {
+    const arabic = document.documentElement.lang === "ar";
+
+    get("homeSignIn").textContent = loading
+      ? (arabic ? "جارٍ التحقق…" : "Checking…")
+      : (arabic ? "دخول / إنشاء حساب" : "Sign in / Create account");
+
+    get("homeSignIn").hidden = loading || Boolean(account);
+    get("homeProfile").hidden = !account;
+
+    get("homeName").textContent = account?.name || "";
+    get("homeAvatar").textContent = account
+      ? Array.from(account.name.trim())[0].toLocaleUpperCase()
+      : "";
+
+    get("homeMyAccount").textContent = arabic ? "حسابي" : "My account";
+    get("homeLogout").textContent = signingOut
+      ? (arabic ? "يرجى الانتظار…" : "Please wait…")
+      : (arabic ? "تسجيل الخروج" : "Sign out");
+
+    get("homeLogout").disabled = signingOut;
+
+    if (!account) get("homeProfile").open = false;
+  }
+
+  async function loadAccount() {
+    loading = true;
+    renderHeaderAccount();
+
+    try {
+      const response = await fetch("/api/auth/me", {
+        credentials: "same-origin",
+        cache: "no-store"
+      });
+
+      if (!response.ok) throw new Error();
+      const result = await response.json();
+      account = result.user;
+    } catch {
+      account = null;
+    } finally {
+      loading = false;
+      renderHeaderAccount();
+    }
+  }
+
+  get("homeLogout").addEventListener("click", async () => {
+    if (signingOut) return;
+    signingOut = true;
+    get("homeAccountMessage").textContent = "";
+    renderHeaderAccount();
+
+    try {
+      const response = await fetch("/api/auth/logout", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: "{}"
+      });
+
+      if (!response.ok) throw new Error();
+      account = null;
+    } catch {
+      get("homeAccountMessage").textContent =
+        document.documentElement.lang === "ar"
+          ? "تعذر تسجيل الخروج. حاول مجددًا."
+          : "Could not sign out. Please try again.";
+    } finally {
+      signingOut = false;
+      renderHeaderAccount();
+    }
+  });
+
+  document.addEventListener("click", event => {
+    if (!get("homeProfile").contains(event.target)) {
+      get("homeProfile").open = false;
+    }
+  });
+
+  document.addEventListener("keydown", event => {
+    if (event.key === "Escape" && get("homeProfile").open) {
+      get("homeProfile").open = false;
+      get("homeProfile").querySelector("summary").focus();
+    }
+  });
+
+  new MutationObserver(renderHeaderAccount).observe(
+    document.documentElement,
+    { attributes: true, attributeFilter: ["lang"] }
+  );
+
+  window.addEventListener("pageshow", loadAccount);
+})();
+</script>
+<script src="/avatar.js" defer></script>
 </body>
 </html>
