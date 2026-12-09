@@ -105,7 +105,23 @@ const translations = {
     UNKNOWN_ERROR: "تعذر إتمام الطلب. يرجى المحاولة مجددًا."
   }
 };
+Object.assign(translations.en, {
+  editAccountTypeLabel: "Change account type",
+  saveAccountType: "Save account type",
+  accountTypeSaved: "Your account type has been updated.",
+  INVALID_ACCOUNT_TYPE: "Choose Individual, Charity or Restaurant.",
+  SIGN_IN_REQUIRED: "Your session has expired. Reload and sign in again.",
+  API_NOT_FOUND: "Account editing is not connected to the server yet.",
+});
 
+Object.assign(translations.ar, {
+  editAccountTypeLabel: "تغيير نوع الحساب",
+  saveAccountType: "حفظ نوع الحساب",
+  accountTypeSaved: "تم تحديث نوع حسابك.",
+  INVALID_ACCOUNT_TYPE: "اختر فردًا أو جمعية أو مطعمًا.",
+  SIGN_IN_REQUIRED: "انتهت جلسة الدخول. حدّث الصفحة وسجّل الدخول مجددًا.",
+  API_NOT_FOUND: "لم نربط تعديل الحساب بالسيرفر بعد.",
+});
 const element = id => document.getElementById(id);
 
 let language = "en";
@@ -165,7 +181,11 @@ function renderControls() {
       button.textContent = translate("working");
     } else {
       button.textContent = translate(
-        button.form.id === "registerForm" ? "createAccount" : "signIn"
+       button.form.id === "registerForm"
+  ? "createAccount"
+  : button.form.id === "accountTypeForm"
+    ? "saveAccountType"
+    : "signIn"
       );
     }
   });
@@ -229,6 +249,7 @@ function renderAccount() {
   element("profileName").textContent = user.name;
   element("profileEmail").textContent = user.email;
   element("profileType").textContent = translate(user.accountType);
+  element("editAccountType").value = user.accountType;
   element("profileLocation").textContent = `${user.city}, ${user.country}`;
 }
 
@@ -436,7 +457,41 @@ element("logoutButton").addEventListener("click", async () => {
     renderControls();
   }
 });
+element("accountTypeForm").addEventListener("submit", async event => {
+  event.preventDefault();
 
+  if (busy || checkingSession || !user) return;
+
+  const accountType = element("editAccountType").value;
+
+  if (!["individual", "charity", "restaurant"].includes(accountType)) {
+    setMessage("account", "INVALID_ACCOUNT_TYPE", "error");
+    return;
+  }
+
+  busy = true;
+  setMessage("account", null);
+  renderControls();
+
+  try {
+    const result = await api("/api/auth/account-type", {
+      accountType,
+    });
+
+    if (!result.user) {
+      throw new Error("UNKNOWN_ERROR");
+    }
+
+    user = result.user;
+    renderAccount();
+    setMessage("account", "accountTypeSaved");
+  } catch (error) {
+    showError("account", error);
+  } finally {
+    busy = false;
+    renderControls();
+  }
+});
 async function initialize() {
   applyLanguage();
 
@@ -478,3 +533,482 @@ document.addEventListener("keydown", event => {
     menu.querySelector("summary").focus();
   }
 });
+// Personal activity dashboard
+(() => {
+  const dictionary = {
+    en: {
+      exploreCommunity: "Explore community",
+      refreshDashboard: "Refresh activity",
+      myListings: "My posts",
+      incomingRequests: "Incoming requests",
+      outgoingRequests: "My sent responses",
+      completedRequests: "Completed help",
+      accountSettings: "Account settings",
+      loading: "Loading your activity…",
+      empty: "Nothing here yet.",
+      failed: "Could not load your activity. Try refreshing.",
+      updated: "The response has been updated.",
+      pending: "Awaiting approval",
+      accepted: "Accepted",
+      declined: "Declined",
+      cancelled: "Cancelled",
+      completed: "Receipt confirmed",
+      offer: "Offer",
+      request: "Request for help",
+      available: "Available",
+      expired: "Expired",
+      full: "No remaining quantity",
+      quantity: "Quantity",
+      owner: "Post owner",
+      requester: "Response from",
+      until: "Available until",
+      accept: "Accept",
+      decline: "Decline",
+      cancel: "Cancel my response",
+      complete: "Confirm receipt",
+      confirmComplete: "Confirm only if you actually received the help. Continue?",
+      confirmCancel: "Cancel your response?",
+      more: "Post details",
+      meals: "meals",
+      baskets: "baskets",
+      items: "items",
+      volunteers: "volunteers",
+      deliveries: "deliveries",
+      limited: "Shows up to 100 recent posts and 200 recent responses.",
+      SIGN_IN_REQUIRED: "Your session expired. Reload and sign in again.",
+      NOT_ENOUGH_AVAILABLE: "There is not enough quantity left to accept this response.",
+      REQUEST_STATE_CHANGED: "This response has changed. Refresh your activity.",
+      LISTING_EXPIRED: "This post has expired.",
+      NOT_ALLOWED: "Your account cannot perform this action.",
+      REQUEST_NOT_FOUND: "This response could not be found.",
+      TOO_MANY_ATTEMPTS: "Too many attempts. Please wait before trying again.",
+      API_NOT_FOUND: "This service is unavailable. Check that the server is running the latest code.",
+    },
+
+    ar: {
+      exploreCommunity: "تصفّح المجتمع",
+      refreshDashboard: "تحديث النشاط",
+      myListings: "إعلاناتي",
+      incomingRequests: "الطلبات الواردة",
+      outgoingRequests: "طلباتي المرسلة",
+      completedRequests: "المساعدات المكتملة",
+      accountSettings: "إعدادات الحساب",
+      loading: "جارٍ تحميل نشاطك…",
+      empty: "لا توجد عناصر هنا بعد.",
+      failed: "تعذّر تحميل النشاط. حاول التحديث مجددًا.",
+      updated: "تم تحديث الرد.",
+      pending: "بانتظار الموافقة",
+      accepted: "مقبول",
+      declined: "مرفوض",
+      cancelled: "ملغى",
+      completed: "تم تأكيد الاستلام",
+      offer: "عرض مساعدة",
+      request: "طلب مساعدة",
+      available: "المتاح",
+      expired: "انتهت المدة",
+      full: "لا توجد كمية متبقية",
+      quantity: "العدد",
+      owner: "صاحب الإعلان",
+      requester: "صاحب الرد",
+      until: "متاح إلى",
+      accept: "قبول",
+      decline: "رفض",
+      cancel: "إلغاء ردّي",
+      complete: "تأكيد الاستلام",
+      confirmComplete: "أكّد فقط إذا استلمت المساعدة فعلًا. هل تريد المتابعة؟",
+      confirmCancel: "هل تريد إلغاء ردّك؟",
+      more: "تفاصيل الإعلان",
+      meals: "وجبات",
+      baskets: "سلال",
+      items: "قطع",
+      volunteers: "متطوعون",
+      deliveries: "عمليات توصيل",
+      limited: "تُعرض أحدث 100 إعلان و200 رد كحد أقصى.",
+      SIGN_IN_REQUIRED: "انتهت جلسة الدخول. حدّث الصفحة وسجّل الدخول مجددًا.",
+      NOT_ENOUGH_AVAILABLE: "الكمية المتبقية لا تكفي لقبول هذا الرد.",
+      REQUEST_STATE_CHANGED: "تغيّرت حالة الرد. حدّث النشاط.",
+      LISTING_EXPIRED: "انتهت مدة هذا الإعلان.",
+      NOT_ALLOWED: "لا يملك حسابك صلاحية تنفيذ هذا الإجراء.",
+      REQUEST_NOT_FOUND: "لم يتم العثور على هذا الرد.",
+      TOO_MANY_ATTEMPTS: "محاولات كثيرة. انتظر قليلًا قبل إعادة المحاولة.",
+      API_NOT_FOUND: "الخدمة غير متاحة. تأكد من تشغيل آخر نسخة من السيرفر.",
+    },
+  };
+
+  const dashboard = element("accountDashboard");
+  if (!dashboard) return;
+
+  const state = {
+    ownerId: null,
+    listings: [],
+    requests: [],
+    loading: false,
+    failed: false,
+    acting: false,
+    version: 0,
+    notice: null,
+  };
+
+  const text = key => dictionary[language][key] ||
+    dictionary.en[key] || key;
+
+  function create(tag, value, className) {
+    const item = document.createElement(tag);
+    if (value !== undefined) item.textContent = value;
+    if (className) item.className = className;
+    return item;
+  }
+
+  function dateText(value) {
+    const date = new Date(value);
+    if (!Number.isFinite(date.getTime())) return "—";
+
+    return new Intl.DateTimeFormat(
+      language === "ar" ? "ar-MA" : "en-GB",
+      { dateStyle: "medium", timeStyle: "short" }
+    ).format(date);
+  }
+
+  function metadata(card, label, value) {
+    if (value === undefined || value === null || value === "") return;
+    card.append(create(
+      "p",
+      `${text(label)}: ${value}`,
+      "dashboard-meta"
+    ));
+  }
+
+  function badge(label, status) {
+    const item = create("span", text(label), "dashboard-status");
+    item.dataset.status = status || label;
+    return item;
+  }
+
+  function listingCard(listing) {
+    const card = create("article", undefined, "dashboard-card");
+    const header = create("div", undefined, "dashboard-card-header");
+
+    header.append(
+      create("h3", listing.title),
+      badge(listing.kind)
+    );
+
+    card.append(header);
+
+    const remaining = listing.remainingQuantity ?? listing.quantity;
+    const expired = Date.parse(listing.availableUntil) <= Date.now();
+
+    if (expired) {
+      card.append(badge("expired", "cancelled"));
+    } else if (remaining === 0) {
+      card.append(badge("full", "accepted"));
+    }
+
+    metadata(
+      card,
+      "available",
+      `${remaining} / ${listing.quantity} ${text(listing.unit)}`
+    );
+
+    metadata(card, "until", dateText(listing.availableUntil));
+
+    const details = create("details");
+    details.append(
+      create("summary", text("more")),
+      create("p", listing.description, "dashboard-message"),
+      create(
+        "p",
+        [listing.area, listing.city, listing.country]
+          .filter(Boolean).join(" · "),
+        "dashboard-meta"
+      )
+    );
+
+    card.append(details);
+    return card;
+  }
+
+  function responseCard(request) {
+    const card = create("article", undefined, "dashboard-card");
+    const header = create("div", undefined, "dashboard-card-header");
+
+    header.append(
+      create("h3", request.listingTitle),
+      badge(request.status)
+    );
+
+    card.append(header);
+
+    metadata(card, "owner", request.ownerName);
+    metadata(card, "requester", request.requesterName);
+    metadata(
+      card,
+      "quantity",
+      `${request.quantity} ${text(request.unit)}`
+    );
+
+    if (request.message) {
+      card.append(create(
+        "p",
+        request.message,
+        "dashboard-message"
+      ));
+    }
+
+    const actions = create(
+      "div", undefined, "dashboard-card-actions"
+    );
+
+    const choices = [
+      ["accept", request.canReview, "primary"],
+      ["decline", request.canReview, "danger"],
+      ["cancel", request.canCancel, "danger"],
+      ["complete", request.canComplete, "primary"],
+    ];
+
+    for (const [action, allowed, style] of choices) {
+      if (!allowed) continue;
+
+      const button = create(
+        "button",
+        text(action),
+        `dashboard-action ${style}`
+      );
+
+      button.type = "button";
+      button.disabled = state.acting || busy || checkingSession;
+      button.addEventListener("click", () => perform(action, request));
+      actions.append(button);
+    }
+
+    card.append(actions);
+    return card;
+  }
+
+  function fill(containerId, countId, items, builder) {
+    const container = element(containerId);
+    const count = element(countId);
+
+    container.setAttribute("aria-busy", String(state.loading));
+
+    if (state.loading || state.failed) {
+      count.textContent = "—";
+      container.replaceChildren(create(
+        "p",
+        text(state.loading ? "loading" : "failed"),
+        "dashboard-empty"
+      ));
+      return;
+    }
+
+    count.textContent = String(items.length);
+
+    container.replaceChildren(
+      ...(items.length
+        ? items.map(builder)
+        : [create("p", text("empty"), "dashboard-empty")])
+    );
+  }
+
+  function render() {
+    document.querySelectorAll("[data-dashboard-i18n]").forEach(item => {
+      item.textContent = text(item.dataset.dashboardI18n);
+    });
+
+    const incoming = state.requests.filter(
+      item => item.ownerId === state.ownerId &&
+        item.status !== "completed"
+    );
+
+    const outgoing = state.requests.filter(
+      item => item.requesterId === state.ownerId &&
+        item.status !== "completed"
+    );
+
+    const completed = state.requests.filter(
+      item => item.status === "completed"
+    );
+
+    fill(
+      "dashboardListings", "myListingsCount",
+      state.listings, listingCard
+    );
+    fill(
+      "dashboardIncoming", "incomingRequestsCount",
+      incoming, responseCard
+    );
+    fill(
+      "dashboardOutgoing", "outgoingRequestsCount",
+      outgoing, responseCard
+    );
+    fill(
+      "dashboardCompleted", "completedRequestsCount",
+      completed, responseCard
+    );
+
+    const message = element("dashboardMessage");
+
+    message.textContent = state.notice
+      ? text(state.notice.key)
+      : state.loading
+        ? text("loading")
+        : state.failed
+          ? text("failed")
+          : user
+            ? text("limited")
+            : "";
+
+    message.dataset.kind = state.notice?.kind ||
+      (state.failed ? "error" : "");
+
+    element("refreshDashboard").disabled =
+      state.loading || state.acting || busy || checkingSession;
+  }
+
+  async function load() {
+    if (!user || state.acting) return;
+
+    const ownerId = user.id;
+    const version = ++state.version;
+
+    state.ownerId = ownerId;
+    state.loading = true;
+    state.failed = false;
+    render();
+
+    try {
+      const [posts, responses] = await Promise.all([
+        api("/api/listings/mine"),
+        api("/api/requests/mine"),
+      ]);
+
+      if (version !== state.version || user?.id !== ownerId) return;
+
+      if (
+        !Array.isArray(posts.listings) ||
+        !Array.isArray(responses.requests)
+      ) {
+        throw new Error("UNKNOWN_ERROR");
+      }
+
+      state.listings = posts.listings;
+      state.requests = responses.requests;
+    } catch (error) {
+      if (version !== state.version || user?.id !== ownerId) return;
+
+      state.failed = true;
+      state.listings = [];
+      state.requests = [];
+
+      state.notice = {
+        key: dictionary.en[error.message] ? error.message : "failed",
+        kind: "error",
+      };
+    } finally {
+      if (version === state.version && user?.id === ownerId) {
+        state.loading = false;
+        render();
+      }
+    }
+  }
+
+  async function perform(action, request) {
+    if (state.acting || state.loading || busy || checkingSession || !user) {
+      return;
+    }
+
+    if (
+      action === "complete" &&
+      !window.confirm(text("confirmComplete"))
+    ) {
+      return;
+    }
+
+    if (
+      action === "cancel" &&
+      !window.confirm(text("confirmCancel"))
+    ) {
+      return;
+    }
+
+    const ownerId = user.id;
+    state.acting = true;
+    state.notice = null;
+
+    // Prevent sign-out or account changes during this request.
+    busy = true;
+    renderControls();
+    element("headerLogout").disabled = true;
+    element("editAccountType").disabled = true;
+    render();
+
+    try {
+      await api("/api/requests", {
+        action,
+        requestId: request.id,
+      });
+
+      if (user?.id === ownerId) {
+        state.notice = { key: "updated", kind: "success" };
+      }
+    } catch (error) {
+      if (user?.id === ownerId) {
+        state.notice = {
+          key: dictionary.en[error.message] ? error.message : "failed",
+          kind: "error",
+        };
+      }
+    } finally {
+      state.acting = false;
+      busy = false;
+      renderControls();
+      element("headerLogout").disabled = checkingSession;
+      element("editAccountType").disabled = checkingSession;
+
+      if (user?.id === ownerId) await load();
+    }
+  }
+
+  function syncSession() {
+    if (!user) {
+      state.version += 1;
+      state.ownerId = null;
+      state.listings = [];
+      state.requests = [];
+      state.loading = false;
+      state.failed = false;
+      state.notice = null;
+      render();
+      return;
+    }
+
+    if (state.ownerId !== user.id) {
+      state.notice = null;
+      load();
+    }
+  }
+
+  element("refreshDashboard").addEventListener("click", () => {
+    state.notice = null;
+    load();
+  });
+
+  new MutationObserver(syncSession).observe(element("accountArea"), {
+    attributes: true,
+    attributeFilter: ["hidden"],
+  });
+
+  new MutationObserver(render).observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ["lang"],
+  });
+
+  window.addEventListener("pageshow", () => {
+    if (user && !state.acting) {
+      state.notice = null;
+      load();
+    }
+  });
+
+  syncSession();
+})();

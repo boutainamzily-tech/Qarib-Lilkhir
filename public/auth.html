@@ -275,6 +275,74 @@
 
         <p id="accountMessage" class="message"
            role="status" aria-live="polite"></p>
+           <div id="accountDashboard" class="account-dashboard">
+  <div class="dashboard-toolbar">
+    <a
+      class="home-button"
+      href="/community.html"
+      data-dashboard-i18n="exploreCommunity">
+      Explore community
+    </a>
+
+    <button
+      id="refreshDashboard"
+      type="button"
+      data-dashboard-i18n="refreshDashboard">
+      Refresh activity
+    </button>
+  </div>
+
+  <p
+    id="dashboardMessage"
+    class="message"
+    role="status"
+    aria-live="polite"></p>
+
+  <details class="dashboard-section" open>
+    <summary>
+      <span data-dashboard-i18n="myListings">My posts</span>
+      <span id="myListingsCount" class="dashboard-count">—</span>
+    </summary>
+    <div id="dashboardListings" class="dashboard-cards"></div>
+  </details>
+
+  <details class="dashboard-section" open>
+    <summary>
+      <span data-dashboard-i18n="incomingRequests">
+        Incoming requests
+      </span>
+      <span id="incomingRequestsCount" class="dashboard-count">—</span>
+    </summary>
+    <div id="dashboardIncoming" class="dashboard-cards"></div>
+  </details>
+
+  <details class="dashboard-section">
+    <summary>
+      <span data-dashboard-i18n="outgoingRequests">
+        My sent responses
+      </span>
+      <span id="outgoingRequestsCount" class="dashboard-count">—</span>
+    </summary>
+    <div id="dashboardOutgoing" class="dashboard-cards"></div>
+  </details>
+
+  <details class="dashboard-section">
+    <summary>
+      <span data-dashboard-i18n="completedRequests">
+        Completed help
+      </span>
+      <span id="completedRequestsCount" class="dashboard-count">—</span>
+    </summary>
+    <div id="dashboardCompleted" class="dashboard-cards"></div>
+  </details>
+</div>
+
+<details id="accountSettings" class="dashboard-section">
+  <summary data-dashboard-i18n="accountSettings">
+    Account settings
+  </summary>
+
+  <div class="dashboard-settings">
 <section class="avatar-editor" aria-labelledby="avatarEditorTitle">
   <h3 id="avatarEditorTitle">Profile picture</h3>
 
@@ -305,6 +373,41 @@
 
   <p id="avatarMessage" role="status" aria-live="polite"></p>
 </section>
+<form id="accountTypeForm">
+  <label for="editAccountType" data-i18n="editAccountTypeLabel">
+    Change account type
+  </label>
+
+  <select id="editAccountType" name="accountType" required>
+    <option value="individual" data-i18n="individual">
+      Individual
+    </option>
+    <option value="charity" data-i18n="charity">
+      Charity
+    </option>
+    <option value="restaurant" data-i18n="restaurant">
+      Restaurant
+    </option>
+  </select>
+
+  <p class="field-help" data-i18n="verificationNote">
+    Creating an organization account does not give it verified status.
+  </p>
+
+  <button
+    id="saveAccountType"
+    class="submit-button"
+    type="submit"
+    data-i18n="saveAccountType">
+    Save account type
+  </button>
+
+  <p
+    id="accountTypeMessage"
+    class="message"
+    role="status"
+    aria-live="polite"></p>
+</form>
         <dl class="account-details">
           <dt data-i18n="profileName">Name</dt>
           <dd id="profileName"></dd>
@@ -319,10 +422,8 @@
           <dd id="profileLocation"></dd>
         </dl>
 
-        <p class="field-help" data-i18n="accountNext">
-          Your account is ready. Help requests, offers and meal
-          reservations are the next features being developed.
-        </p>
+          </div>
+</details>
 
         <a class="home-button" href="/" data-i18n="backHome">
           Back to home

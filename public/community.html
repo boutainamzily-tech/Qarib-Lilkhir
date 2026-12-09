@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#174d40">
+  <title>Community — Qarib</title>
+  <link rel="stylesheet" href="/community.css">
+  <script src="/community.js" defer></script>
+</head>
+
+<body>
+  <header class="site-header">
+    <a class="brand" href="/">
+      <span aria-hidden="true">✦</span>
+      <span data-i18n="brand">Qarib</span>
+    </a>
+
+    <nav aria-label="Main navigation">
+      <a href="/" data-i18n="home">Home</a>
+      <a href="/auth.html" id="accountLink" data-i18n="account">
+        My account
+      </a>
+      <button id="languageButton" type="button">العربية</button>
+    </nav>
+  </header>
+
+  <main class="shell">
+    <section class="page-intro" aria-labelledby="pageTitle">
+      <p class="eyebrow" data-i18n="eyebrow">GOOD WITHIN REACH</p>
+      <h1 id="pageTitle" data-i18n="pageTitle">
+        A little help can change someone's day.
+      </h1>
+      <p data-i18n="pageIntro">
+        Share what you can give, find support, or volunteer nearby.
+        In Ramadan and throughout the year.
+      </p>
+
+      <button id="openPublish" class="primary-button" type="button"
+              data-i18n="publishButton">
+        Share an offer or a request
+      </button>
+    </section>
+
+    <p id="pageMessage" class="message" role="status"
+       aria-live="polite"></p>
+
+    <section class="browse-section" aria-labelledby="browseTitle">
+      <div class="section-heading">
+        <h2 id="browseTitle" data-i18n="browseTitle">
+          Explore your community
+        </h2>
+
+        <button id="refreshListings" type="button"
+                data-i18n="refresh">
+          Refresh
+        </button>
+      </div>
+
+      <form id="filterForm" class="filters">
+        <div class="field">
+          <label for="searchInput" data-i18n="searchLabel">Search</label>
+          <input id="searchInput" name="search" type="search"
+                 maxlength="100">
+        </div>
+
+        <div class="field">
+          <label for="filterCountry" data-i18n="country">Country</label>
+          <input id="filterCountry" name="country" type="text"
+                 maxlength="100" autocomplete="country-name">
+        </div>
+
+        <div class="field">
+          <label for="filterCity" data-i18n="city">City</label>
+          <input id="filterCity" name="city" type="text"
+                 maxlength="100" autocomplete="address-level2">
+        </div>
+
+        <div class="field">
+          <label for="filterKind" data-i18n="listingKind">Listing type</label>
+          <select id="filterKind" name="kind">
+            <option value="" data-i18n="allTypes">All types</option>
+            <option value="offer" data-i18n="offer">Offers of help</option>
+            <option value="request" data-i18n="request">Requests for help</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="filterCategory" data-i18n="category">Category</label>
+          <select id="filterCategory" name="category">
+            <option value="" data-i18n="allCategories">All categories</option>
+            <option value="food" data-i18n="food">Food and meals</option>
+            <option value="essentials" data-i18n="essentials">
+              Clothing and essentials
+            </option>
+            <option value="volunteering" data-i18n="volunteering">
+              Volunteering
+            </option>
+            <option value="delivery" data-i18n="delivery">
+              Volunteer delivery
+            </option>
+          </select>
+        </div>
+
+        <div class="filter-actions">
+          <button class="primary-button" type="submit"
+                  data-i18n="applyFilters">
+            Search
+          </button>
+          <button type="reset" data-i18n="clearFilters">
+            Clear
+          </button>
+        </div>
+      </form>
+
+      <p id="listingCount" role="status" aria-live="polite"></p>
+      <div id="listingGrid" class="listing-grid"
+           aria-busy="false"></div>
+
+      <div id="emptyState" class="empty-state" hidden>
+        <h3 data-i18n="emptyTitle">No listings found yet.</h3>
+        <p data-i18n="emptyText">
+          Try another location or category, or share the first listing.
+        </p>
+      </div>
+
+      <button id="loadMore" type="button" hidden data-i18n="loadMore">
+        Load more
+      </button>
+    </section>
+
+    <section id="myActivity" class="activity-section" hidden
+             aria-labelledby="activityTitle">
+      <h2 id="activityTitle" data-i18n="activityTitle">
+        My listings and contributions
+      </h2>
+      <p data-i18n="activityIntro">
+        Follow the help you have offered, requested or committed to.
+      </p>
+      <div id="activityList"></div>
+    </section>
+  </main>
+
+  <dialog id="publishDialog" aria-labelledby="publishTitle">
+    <div class="dialog-heading">
+      <h2 id="publishTitle" data-i18n="publishTitle">
+        Share with your community
+      </h2>
+      <button id="closePublish" type="button"
+              aria-label="Close dialog">×</button>
+    </div>
+
+    <p id="publishMessage" class="message" role="status"
+       aria-live="polite"></p>
+
+    <form id="publishForm">
+      <div class="field">
+        <label for="listingKind" data-i18n="listingKind">Listing type</label>
+        <select id="listingKind" name="kind" required>
+          <option value="offer" data-i18n="offer">I am offering help</option>
+          <option value="request" data-i18n="request">I need help</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="listingTitle" data-i18n="titleLabel">Title</label>
+        <input id="listingTitle" name="title" type="text"
+               minlength="5" maxlength="120" required>
+      </div>
+
+      <div class="field">
+        <label for="listingDescription" data-i18n="description">
+          What is offered or needed?
+        </label>
+        <textarea id="listingDescription" name="description"
+                  rows="4" minlength="15" maxlength="2000"
+                  aria-describedby="privacyHelp" required></textarea>
+        <p id="privacyHelp" class="field-help" data-i18n="privacyHelp">
+          Do not include phone numbers, exact home addresses or private
+          information in this public description.
+        </p>
+      </div>
+
+      <div class="field">
+        <label for="listingCategory" data-i18n="category">Category</label>
+        <select id="listingCategory" name="category" required>
+          <option value="food" data-i18n="food">Food and meals</option>
+          <option value="essentials" data-i18n="essentials">
+            Clothing and essentials
+          </option>
+          <option value="volunteering" data-i18n="volunteering">
+            Volunteering
+          </option>
+          <option value="delivery" data-i18n="delivery">
+            Volunteer delivery
+          </option>
+        </select>
+      </div>
+
+      <div class="field-row">
+        <div class="field">
+          <label for="listingCountry" data-i18n="country">Country</label>
+          <input id="listingCountry" name="country" type="text"
+                 maxlength="100" autocomplete="country-name" required>
+        </div>
+
+        <div class="field">
+          <label for="listingCity" data-i18n="city">City</label>
+          <input id="listingCity" name="city" type="text"
+                 maxlength="100" autocomplete="address-level2" required>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="listingArea" data-i18n="area">
+          Neighborhood or public meeting area
+        </label>
+        <input id="listingArea" name="area" type="text"
+               maxlength="120">
+      </div>
+
+      <div class="field-row">
+        <div class="field">
+          <label for="listingQuantity" data-i18n="quantity">Quantity</label>
+          <input id="listingQuantity" name="quantity" type="number"
+                 min="1" max="10000" step="1" value="1" required>
+        </div>
+
+        <div class="field">
+          <label for="listingUnit" data-i18n="unit">Unit</label>
+          <select id="listingUnit" name="unit" required>
+            <option value="meals" data-i18n="meals">Meals</option>
+            <option value="baskets" data-i18n="baskets">Baskets</option>
+            <option value="items" data-i18n="items">Items</option>
+            <option value="volunteers" data-i18n="volunteers">Volunteers</option>
+            <option value="deliveries" data-i18n="deliveries">Deliveries</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="listingAudience" data-i18n="audience">
+          Who is this for?
+        </label>
+        <select id="listingAudience" name="audience" required>
+          <option value="anyone" data-i18n="anyone">Anyone</option>
+          <option value="individual" data-i18n="individuals">Individuals</option>
+          <option value="charity" data-i18n="charities">Charities</option>
+        </select>
+      </div>
+
+      <div class="field-row">
+        <div class="field">
+          <label for="availableFrom" data-i18n="availableFrom">
+            Available from
+          </label>
+          <input id="availableFrom" name="availableFrom"
+                 type="datetime-local" required>
+        </div>
+
+        <div class="field">
+          <label for="availableUntil" data-i18n="availableUntil">
+            Available until
+          </label>
+          <input id="availableUntil" name="availableUntil"
+                 type="datetime-local" required>
+        </div>
+      </div>
+
+      <p class="field-help" data-i18n="timeHelp">
+        Enter times in your current local time zone.
+      </p>
+
+      <div class="field">
+        <label for="listingHandoff" data-i18n="handoff">
+          Collection or delivery
+        </label>
+        <select id="listingHandoff" name="handoff" required>
+          <option value="pickup" data-i18n="pickup">Collection</option>
+          <option value="owner_delivery" data-i18n="ownerDelivery">
+            The provider can deliver
+          </option>
+          <option value="volunteer_delivery" data-i18n="volunteerDelivery">
+            A volunteer courier is needed
+          </option>
+          <option value="not_applicable" data-i18n="notApplicable">
+            Not applicable
+          </option>
+        </select>
+      </div>
+
+      <div id="foodFields">
+        <div class="field">
+          <label for="foodDetails" data-i18n="foodDetails">
+            Ingredients, allergens and collection instructions
+          </label>
+          <textarea id="foodDetails" name="foodDetails" rows="3"
+                    maxlength="1000"></textarea>
+          <p class="field-help" data-i18n="foodHelp">
+            Describe known allergens and how food should be collected.
+            Do not claim food is allergen-free unless you can confirm it.
+          </p>
+        </div>
+      </div>
+
+      <label class="checkbox-option">
+        <input id="publicConsent" type="checkbox" required>
+        <span data-i18n="publicConsent">
+          I understand that this listing will be public. I will keep
+          private contact details out of it.
+        </span>
+      </label>
+
+      <button id="publishSubmit" class="primary-button"
+              type="submit" data-i18n="publishSubmit">
+        Publish listing
+      </button>
+    </form>
+  </dialog>
+
+  <dialog id="listingDialog" aria-labelledby="listingDetailTitle">
+    <div class="dialog-heading">
+      <h2 id="listingDetailTitle"></h2>
+      <button id="closeListing" type="button"
+              aria-label="Close dialog">×</button>
+    </div>
+
+    <div id="listingDetailContent"></div>
+    <p id="listingDetailMessage" class="message"
+       role="status" aria-live="polite"></p>
+    <div id="listingDetailActions"></div>
+  </dialog>
+
+  <noscript>
+    <p>
+      Please enable JavaScript to browse and publish listings.
+      يرجى تفعيل JavaScript لتصفح الإعلانات ونشرها.
+    </p>
+  </noscript>
+
+  <footer class="shell">
+    <p data-i18n="footer">
+      Qarib — Good within reach. In Ramadan and throughout the year.
+    </p>
+  </footer>
+</body>
+</html>

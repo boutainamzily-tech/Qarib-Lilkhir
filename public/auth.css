@@ -600,3 +600,265 @@ button:disabled {
   height: 100%;
   object-fit: cover;
 }
+/* Account dashboard */
+.account-dashboard {
+  margin-block: 24px;
+}
+
+.dashboard-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.dashboard-toolbar > * {
+  flex: 1 1 160px;
+  text-align: center;
+}
+
+#refreshDashboard,
+.dashboard-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 10px 16px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: white;
+  color: var(--green);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+#refreshDashboard:hover,
+.dashboard-action:hover {
+  background: #edf4ed;
+  border-color: var(--green);
+}
+
+.dashboard-section {
+  margin-block: 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: white;
+  overflow: hidden;
+}
+
+.dashboard-section > summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 60px;
+  padding: 16px;
+  color: var(--green);
+  font-weight: 750;
+  cursor: pointer;
+  list-style: none;
+}
+
+.dashboard-section > summary::-webkit-details-marker {
+  display: none;
+}
+
+.dashboard-section > summary::before {
+  content: "+";
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  border-radius: 7px;
+  background: #edf4ed;
+  font-size: 18px;
+}
+
+.dashboard-section[open] > summary::before {
+  content: "−";
+}
+
+.dashboard-section[open] > summary {
+  border-bottom: 1px solid var(--line);
+  background: #f5f8f2;
+}
+
+.dashboard-count {
+  display: grid;
+  place-items: center;
+  min-width: 30px;
+  min-height: 28px;
+  margin-inline-start: auto;
+  padding-inline: 8px;
+  border-radius: 20px;
+  background: #e4eee5;
+  color: var(--green);
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.dashboard-cards {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+}
+
+.dashboard-card {
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fffdf8;
+  overflow-wrap: anywhere;
+}
+
+.dashboard-card h3 {
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.5;
+}
+
+.dashboard-card-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.dashboard-card p {
+  margin: 7px 0;
+  font-size: 14px;
+}
+
+.dashboard-meta {
+  color: var(--muted);
+}
+
+.dashboard-message {
+  padding: 10px 12px;
+  border-inline-start: 3px solid #c6d8c8;
+  border-radius: 6px;
+  background: #f0f4ed;
+  white-space: pre-wrap;
+}
+
+.dashboard-status {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 4px 10px;
+  border-radius: 20px;
+  background: #edf3eb;
+  color: var(--green);
+  font-size: 12px;
+  font-weight: 750;
+}
+
+.dashboard-status[data-status="pending"] {
+  background: #fff2ce;
+  color: #765312;
+}
+
+.dashboard-status[data-status="accepted"] {
+  background: #e6effb;
+  color: #244f7a;
+}
+
+.dashboard-status[data-status="completed"] {
+  background: #e1f1e5;
+  color: #225a38;
+}
+
+.dashboard-status[data-status="declined"],
+.dashboard-status[data-status="cancelled"] {
+  background: #f0ece9;
+  color: #69564a;
+}
+
+.dashboard-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.dashboard-action.primary {
+  border-color: var(--green);
+  background: var(--green);
+  color: white;
+}
+
+.dashboard-action.primary:hover {
+  background: var(--green-dark);
+}
+
+.dashboard-action.danger {
+  color: #923728;
+  border-color: #e4c7bf;
+}
+
+.dashboard-action.danger:hover {
+  background: #fff0ec;
+}
+
+.dashboard-empty {
+  margin: 0;
+  padding: 12px 4px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.dashboard-settings {
+  padding: 18px;
+}
+
+.dashboard-settings .avatar-editor {
+  margin-top: 0;
+}
+
+#accountTypeForm {
+  margin-block: 24px;
+}
+
+#editAccountType {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  margin-bottom: 14px;
+  padding: 11px 13px;
+  border: 1px solid #cbd1c6;
+  border-radius: 8px;
+  background: white;
+  color: var(--ink);
+  font: inherit;
+}
+
+@media (max-width: 480px) {
+  .dashboard-section > summary {
+    padding: 14px 12px;
+    font-size: 14px;
+  }
+
+  .dashboard-cards,
+  .dashboard-settings {
+    padding: 12px;
+  }
+
+  .dashboard-card {
+    padding: 14px;
+  }
+
+  .dashboard-card-actions > * {
+    flex: 1 1 140px;
+  }
+
+  .dashboard-toolbar > * {
+    flex-basis: 100%;
+  }
+}
