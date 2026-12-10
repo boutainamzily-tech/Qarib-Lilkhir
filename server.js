@@ -442,6 +442,413 @@ db.exec(`
     WHERE status IN ('pending', 'accepted');
 `);
 
+// Volunteer deliveries: one task per accepted response.
+db.exec(`
+  CREATE TABLE IF NOT EXISTS deliveries (
+    id INTEGER PRIMARY KEY,
+    request_id INTEGER NOT NULL UNIQUE REFERENCES listing_requests(id),
+    country TEXT NOT NULL,
+    city TEXT NOT NULL,
+    pickup_area TEXT NOT NULL,
+    dropoff_area TEXT NOT NULL,
+    pickup_address TEXT NOT NULL DEFAULT '',
+    dropoff_address TEXT NOT NULL DEFAULT '',
+    pickup_contact TEXT NOT NULL DEFAULT '',
+    dropoff_contact TEXT NOT NULL DEFAULT '',
+    available_from TEXT NOT NULL,
+    available_until TEXT NOT NULL,
+    courier_id INTEGER REFERENCES users(id),
+    status TEXT NOT NULL CHECK(status IN (
+      'draft', 'open', 'assigned', 'picked_up', 'delivered',
+      'completed', 'cancelled'
+    )),
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS delivery_applications (
+    id INTEGER PRIMARY KEY,
+    delivery_id INTEGER NOT NULL REFERENCES deliveries(id),
+    courier_id INTEGER NOT NULL REFERENCES users(id),
+    status TEXT NOT NULL CHECK(status IN (
+      'pending', 'approved', 'declined', 'withdrawn'
+    )),
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    UNIQUE(delivery_id, courier_id)
+  );
+  CREATE INDEX IF NOT EXISTS delivery_location_index
+    ON deliveries(status, country, city, id);
+  CREATE INDEX IF NOT EXISTS delivery_courier_index
+    ON deliveries(courier_id, id);
+`);
+
+function deliveryForRequest(requestId) {
+  return db.prepare('SELECT * FROM deliveries WHERE request_id = ?')
+    .get(requestId);
+}
+
+function deliveryHasStarted(delivery) {
+  return Boolean(delivery && ['picked_up', 'delivered', 'completed']
+    .includes(delivery.status));
+}
+
+function deliveryBlocksReceipt(delivery) {
+  return Boolean(delivery && !['cancelled', 'delivered', 'completed']
+    .includes(delivery.status));
+}
+
+const deliverySelect = `
+  SELECT d.*, r.requester_id, r.status AS request_status,
+    r.quantity, l.owner_id, l.kind AS listing_kind,
+    l.title AS listing_title, l.unit, l.handoff,
+    courier.name AS courier_name
+  FROM deliveries d
+  JOIN listing_requests r ON r.id = d.request_id
+  JOIN listings l ON l.id = r.listing_id
+  LEFT JOIN users courier ON courier.id = d.courier_id
+`;
+
+function deliveryToPublic(row, user) {
+  const participant = [row.owner_id, row.requester_id].includes(user.id);
+  const assigned = row.courier_id === user.id && row.status !== 'cancelled';
+  const giverId = row.listing_kind === 'offer'
+    ? row.owner_id : row.requester_id;
+  const receiverId = row.listing_kind === 'offer'
+    ? row.requester_id : row.owner_id;
+  const application = db.prepare(`
+    SELECT id, status FROM delivery_applications
+    WHERE delivery_id = ? AND courier_id = ?
+  `).get(row.id, user.id);
+  const accepting = row.status === 'open' &&
+    row.request_status === 'accepted' &&
+    Date.parse(row.available_until) > Date.now();
+
+  const result = {
+    id: row.id,
+    status: row.status,
+    listingTitle: row.listing_title,
+    quantity: row.quantity,
+    unit: row.unit,
+    country: row.country,
+    city: row.city,
+    pickupArea: row.pickup_area,
+    dropoffArea: row.dropoff_area,
+    availableFrom: row.available_from,
+    availableUntil: row.available_until,
+    myApplication: application || null,
+    canApply: Boolean(user.courier) && !participant && accepting &&
+      (!application || application.status === 'withdrawn'),
+    canWithdraw: application?.status === 'pending',
+    canReview: row.owner_id === user.id && accepting,
+    canEditDetails: participant && ['draft', 'open'].includes(row.status) &&
+      row.request_status === 'accepted',
+    canCancel: participant && ['draft', 'open', 'assigned'].includes(row.status),
+    canReopen: row.owner_id === user.id && row.status === 'cancelled' &&
+      row.request_status === 'accepted' &&
+      Date.parse(row.available_until) > Date.now(),
+    canRelease: assigned && row.status === 'assigned',
+    canPickUp: assigned && row.status === 'assigned' &&
+      row.request_status === 'accepted' &&
+      Date.parse(row.available_from) <= Date.now() &&
+      Date.parse(row.available_until) > Date.now(),
+    canMarkDelivered: assigned && row.status === 'picked_up',
+    canConfirmReceipt: user.id === receiverId && row.status === 'delivered' &&
+      row.request_status === 'accepted',
+  };
+
+  // No addresses, contacts, beneficiary names or request messages in the feed.
+  if (participant || assigned) {
+    Object.assign(result, {
+      requestId: row.request_id,
+      ownerId: row.owner_id,
+      giverId,
+      receiverId,
+      courierId: row.status === 'cancelled' ? null : row.courier_id,
+      courierName: row.status === 'cancelled' ? null : row.courier_name,
+      pickupReady: Boolean(row.pickup_address),
+      dropoffReady: Boolean(row.dropoff_address),
+      pickupAddress: row.pickup_address,
+      dropoffAddress: row.dropoff_address,
+      pickupContact: row.pickup_contact,
+      dropoffContact: row.dropoff_contact,
+      myDetailsSide: user.id === giverId ? 'pickup' :
+        user.id === receiverId ? 'dropoff' : null,
+    });
+  }
+
+  if (row.owner_id === user.id) {
+    result.applications = db.prepare(`
+      SELECT a.id, a.courier_id AS courierId, u.name AS courierName,
+        a.status, a.created_at AS createdAt
+      FROM delivery_applications a
+      JOIN users u ON u.id = a.courier_id
+      WHERE a.delivery_id = ?
+      ORDER BY a.id DESC
+    `).all(row.id);
+  }
+
+  return result;
+}
+
+async function deliveriesApi(req, res, pathname) {
+  const user = currentUser(req);
+  if (!user) throw new RequestError(401, 'SIGN_IN_REQUIRED');
+
+  if (pathname === '/api/auth/volunteering') {
+    if (req.method !== 'POST') {
+      throw new RequestError(405, 'METHOD_NOT_ALLOWED');
+    }
+    checkOrigin(req);
+    rateLimit(req, 'volunteering-settings');
+    const data = await readJson(req);
+    if (typeof data.courier !== 'boolean' ||
+        typeof data.volunteer !== 'boolean') {
+      throw new RequestError(400, 'INVALID_VOLUNTEERING');
+    }
+    db.prepare('UPDATE users SET volunteer = ?, courier = ? WHERE id = ?')
+      .run(Number(data.volunteer), Number(data.courier), user.id);
+    return reply(res, 200, {
+      user: publicUser(db.prepare('SELECT * FROM users WHERE id = ?').get(user.id)),
+    });
+  }
+
+  if (req.method === 'GET') {
+    if (pathname === '/api/deliveries/mine') {
+      const rows = db.prepare(`
+        ${deliverySelect}
+        WHERE l.owner_id = ? OR r.requester_id = ? OR d.courier_id = ?
+          OR EXISTS (
+            SELECT 1 FROM delivery_applications a
+            WHERE a.delivery_id = d.id AND a.courier_id = ?
+          )
+        ORDER BY d.id DESC LIMIT 200
+      `).all(user.id, user.id, user.id, user.id);
+      return reply(res, 200, {
+        deliveries: rows.map(row => deliveryToPublic(row, user)),
+      });
+    }
+
+    if (!user.courier) throw new RequestError(403, 'COURIER_REQUIRED');
+    const url = new URL(req.url, 'http://localhost');
+    const conditions = [
+      "d.status = 'open'", "r.status = 'accepted'",
+      'd.available_until > ?', 'l.owner_id != ?', 'r.requester_id != ?',
+    ];
+    const values = [new Date().toISOString(), user.id, user.id];
+    for (const [key, column] of [['country', 'd.country'], ['city', 'd.city']]) {
+      const value = (url.searchParams.get(key) || '').trim();
+      if (value.length > 100) throw new RequestError(400, 'INVALID_FILTER');
+      if (value) {
+        conditions.push(`${column} = ? COLLATE NOCASE`);
+        values.push(value);
+      }
+    }
+    const cursor = url.searchParams.get('cursor');
+    if (cursor) {
+      conditions.push('d.id < ?');
+      values.push(positiveId(cursor));
+    }
+    const rows = db.prepare(`
+      ${deliverySelect} WHERE ${conditions.join(' AND ')}
+      ORDER BY d.id DESC LIMIT 25
+    `).all(...values);
+    const page = rows.slice(0, 24);
+    return reply(res, 200, {
+      deliveries: page.map(row => deliveryToPublic(row, user)),
+      nextCursor: rows.length > 24 ? String(page.at(-1).id) : null,
+    });
+  }
+
+  if (req.method !== 'POST' || pathname !== '/api/deliveries') {
+    throw new RequestError(405, 'METHOD_NOT_ALLOWED');
+  }
+  checkOrigin(req);
+  rateLimit(req, 'delivery-action');
+  const data = await readJson(req);
+  let deliveryId;
+
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    if (data.action === 'create') {
+      const requestId = positiveId(data.requestId);
+      const response = db.prepare(`
+        SELECT r.*, l.owner_id, l.kind, l.handoff, l.available_until,
+          l.category
+        FROM listing_requests r JOIN listings l ON l.id = r.listing_id
+        WHERE r.id = ?
+      `).get(requestId);
+      if (!response) throw new RequestError(404, 'REQUEST_NOT_FOUND');
+      if (response.owner_id !== user.id) throw new RequestError(403, 'NOT_ALLOWED');
+      if (response.status !== 'accepted') {
+        throw new RequestError(409, 'REQUEST_STATE_CHANGED');
+      }
+      if (response.handoff !== 'volunteer_delivery' ||
+          !['food', 'essentials'].includes(response.category)) {
+        throw new RequestError(400, 'DELIVERY_NOT_APPLICABLE');
+      }
+      if (deliveryForRequest(requestId)) {
+        throw new RequestError(409, 'DELIVERY_ALREADY_EXISTS');
+      }
+      const from = new Date(listingText(data, 'availableFrom', 1, 40));
+      const until = new Date(listingText(data, 'availableUntil', 1, 40));
+      if (!Number.isFinite(from.getTime()) || !Number.isFinite(until.getTime()) ||
+          until <= from || until.getTime() <= Date.now() ||
+          until.getTime() > Date.parse(response.available_until)) {
+        throw new RequestError(400, 'INVALID_DATES');
+      }
+      const now = Date.now();
+      const result = db.prepare(`
+        INSERT INTO deliveries (
+          request_id, country, city, pickup_area, dropoff_area,
+          available_from, available_until, status, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, 'draft', ?, ?)
+      `).run(requestId,
+        listingText(data, 'country', 1, 100),
+        listingText(data, 'city', 1, 100),
+        listingText(data, 'pickupArea', 1, 120),
+        listingText(data, 'dropoffArea', 1, 120),
+        from.toISOString(), until.toISOString(), now, now);
+      deliveryId = Number(result.lastInsertRowid);
+    } else {
+      deliveryId = positiveId(data.deliveryId);
+      const task = db.prepare(`${deliverySelect} WHERE d.id = ?`).get(deliveryId);
+      if (!task) throw new RequestError(404, 'DELIVERY_NOT_FOUND');
+      const participant = [task.owner_id, task.requester_id].includes(user.id);
+      const assigned = task.courier_id === user.id;
+      const giverId = task.listing_kind === 'offer' ? task.owner_id : task.requester_id;
+      const receiverId = task.listing_kind === 'offer' ? task.requester_id : task.owner_id;
+      const active = task.request_status === 'accepted';
+      const expired = Date.parse(task.available_until) <= Date.now();
+      const requireState = states => {
+        if (!states.includes(task.status) || !active) {
+          throw new RequestError(409, 'DELIVERY_STATE_CHANGED');
+        }
+      };
+      const now = Date.now();
+
+      if (data.action === 'details') {
+        if (!participant) throw new RequestError(403, 'NOT_ALLOWED');
+        requireState(['draft', 'open']);
+        if (expired) throw new RequestError(409, 'DELIVERY_EXPIRED');
+        const address = listingText(data, 'address', 5, 500);
+        const contact = listingText({ contact: data.contact ?? '' }, 'contact', 0, 200);
+        if (user.id === giverId) {
+          db.prepare(`UPDATE deliveries SET pickup_address = ?, pickup_contact = ?,
+            updated_at = ? WHERE id = ?`).run(address, contact, now, deliveryId);
+        } else {
+          db.prepare(`UPDATE deliveries SET dropoff_address = ?, dropoff_contact = ?,
+            updated_at = ? WHERE id = ?`).run(address, contact, now, deliveryId);
+        }
+        db.prepare(`UPDATE deliveries SET status = CASE
+          WHEN pickup_address != '' AND dropoff_address != '' THEN 'open'
+          ELSE 'draft' END WHERE id = ?`).run(deliveryId);
+      } else if (data.action === 'apply') {
+        if (!user.courier) throw new RequestError(403, 'COURIER_REQUIRED');
+        if (participant) throw new RequestError(403, 'OWN_DELIVERY');
+        requireState(['open']);
+        if (expired) throw new RequestError(409, 'DELIVERY_EXPIRED');
+        const previous = db.prepare(`SELECT * FROM delivery_applications
+          WHERE delivery_id = ? AND courier_id = ?`).get(deliveryId, user.id);
+        if (previous && previous.status !== 'withdrawn') {
+          throw new RequestError(409, 'APPLICATION_ALREADY_EXISTS');
+        }
+        if (previous) {
+          db.prepare(`UPDATE delivery_applications SET status = 'pending',
+            updated_at = ? WHERE id = ?`).run(now, previous.id);
+        } else {
+          db.prepare(`INSERT INTO delivery_applications
+            (delivery_id, courier_id, status, created_at, updated_at)
+            VALUES (?, ?, 'pending', ?, ?)`).run(deliveryId, user.id, now, now);
+        }
+      } else if (data.action === 'withdraw') {
+        const result = db.prepare(`UPDATE delivery_applications
+          SET status = 'withdrawn', updated_at = ?
+          WHERE delivery_id = ? AND courier_id = ? AND status = 'pending'`)
+          .run(now, deliveryId, user.id);
+        if (!result.changes) throw new RequestError(409, 'DELIVERY_STATE_CHANGED');
+      } else if (['approve', 'decline'].includes(data.action)) {
+        if (task.owner_id !== user.id) throw new RequestError(403, 'NOT_ALLOWED');
+        requireState(['open']);
+        if (expired) throw new RequestError(409, 'DELIVERY_EXPIRED');
+        const application = db.prepare(`SELECT a.*, u.courier AS courier_enabled
+          FROM delivery_applications a JOIN users u ON u.id = a.courier_id
+          WHERE a.id = ? AND a.delivery_id = ? AND a.status = 'pending'`)
+          .get(positiveId(data.applicationId), deliveryId);
+        if (!application) throw new RequestError(409, 'DELIVERY_STATE_CHANGED');
+        if (data.action === 'approve') {
+          if (!application.courier_enabled) throw new RequestError(409, 'COURIER_UNAVAILABLE');
+          db.prepare(`UPDATE deliveries SET status = 'assigned', courier_id = ?,
+            updated_at = ? WHERE id = ?`).run(application.courier_id, now, deliveryId);
+          db.prepare(`UPDATE delivery_applications SET status = 'declined', updated_at = ?
+            WHERE delivery_id = ? AND status = 'pending'`).run(now, deliveryId);
+          db.prepare(`UPDATE delivery_applications SET status = 'approved',
+            updated_at = ? WHERE id = ?`).run(now, application.id);
+        } else {
+          db.prepare(`UPDATE delivery_applications SET status = 'declined',
+            updated_at = ? WHERE id = ?`).run(now, application.id);
+        }
+      } else if (data.action === 'release') {
+        if (!assigned) throw new RequestError(403, 'NOT_ALLOWED');
+        requireState(['assigned']);
+        db.prepare(`UPDATE deliveries SET status = 'open', courier_id = NULL,
+          updated_at = ? WHERE id = ?`).run(now, deliveryId);
+        db.prepare(`UPDATE delivery_applications SET status = 'withdrawn', updated_at = ?
+          WHERE delivery_id = ? AND status = 'approved'`).run(now, deliveryId);
+      } else if (data.action === 'cancel') {
+        if (!participant) throw new RequestError(403, 'NOT_ALLOWED');
+        requireState(['draft', 'open', 'assigned']);
+        cancelDeliveryForRequest(task.request_id);
+      } else if (data.action === 'reopen') {
+        if (task.owner_id !== user.id) throw new RequestError(403, 'NOT_ALLOWED');
+        requireState(['cancelled']);
+        if (expired) throw new RequestError(409, 'DELIVERY_EXPIRED');
+        db.prepare(`UPDATE deliveries SET courier_id = NULL, status = CASE
+          WHEN pickup_address != '' AND dropoff_address != '' THEN 'open'
+          ELSE 'draft' END, updated_at = ? WHERE id = ?`).run(now, deliveryId);
+      } else if (['pickup', 'deliver'].includes(data.action)) {
+        if (!assigned) throw new RequestError(403, 'NOT_ALLOWED');
+        requireState(data.action === 'pickup' ? ['assigned'] : ['picked_up']);
+        if (data.action === 'pickup' &&
+            (expired || Date.parse(task.available_from) > now)) {
+          throw new RequestError(409, 'OUTSIDE_PICKUP_WINDOW');
+        }
+        db.prepare('UPDATE deliveries SET status = ?, updated_at = ? WHERE id = ?')
+          .run(data.action === 'pickup' ? 'picked_up' : 'delivered', now, deliveryId);
+      } else if (data.action === 'confirm') {
+        if (user.id !== receiverId) throw new RequestError(403, 'NOT_ALLOWED');
+        requireState(['delivered']);
+        db.prepare(`UPDATE deliveries SET status = 'completed', updated_at = ?
+          WHERE id = ?`).run(now, deliveryId);
+        db.prepare(`UPDATE listing_requests SET status = 'completed', updated_at = ?
+          WHERE id = ?`).run(now, task.request_id);
+      } else {
+        throw new RequestError(400, 'INVALID_ACTION');
+      }
+    }
+    db.exec('COMMIT');
+  } catch (error) {
+    db.exec('ROLLBACK');
+    throw error;
+  }
+
+  const updated = db.prepare(`${deliverySelect} WHERE d.id = ?`).get(deliveryId);
+  return reply(res, data.action === 'create' ? 201 : 200, {
+    delivery: deliveryToPublic(updated, user),
+  });
+}
+
+function cancelDeliveryForRequest(requestId) {
+  const task = deliveryForRequest(requestId);
+  if (!task || task.status === 'cancelled') return;
+  if (deliveryHasStarted(task)) throw new RequestError(409, 'DELIVERY_ALREADY_STARTED');
+  const now = Date.now();
+  db.prepare(`UPDATE deliveries SET status = 'cancelled', courier_id = NULL,
+    updated_at = ? WHERE id = ?`).run(now, task.id);
+  db.prepare(`UPDATE delivery_applications SET status = 'withdrawn', updated_at = ?
+    WHERE delivery_id = ? AND status IN ('pending', 'approved')`).run(now, task.id);
+}
+
+
 function remainingForListing(listing) {
   const used = db.prepare(`
     SELECT COALESCE(SUM(quantity), 0) AS total
@@ -464,6 +871,7 @@ function positiveId(value) {
 }
 
 function requestToPublic(row, viewerId) {
+  const delivery = deliveryForRequest(row.id);
   const receiverId = row.listing_kind === 'offer'
     ? row.requester_id
     : row.owner_id;
@@ -474,6 +882,12 @@ function requestToPublic(row, viewerId) {
     listingTitle: row.listing_title,
     listingKind: row.listing_kind,
     unit: row.listing_unit,
+    handoff: row.listing_handoff,
+    delivery: delivery ? { id: delivery.id, status: delivery.status } : null,
+    canCreateDelivery: viewerId === row.owner_id && row.status === 'accepted' &&
+      row.listing_handoff === 'volunteer_delivery' &&
+      ['food', 'essentials'].includes(row.listing_category) && !delivery,
+
     ownerId: row.owner_id,
     ownerName: row.owner_name,
     requesterId: row.requester_id,
@@ -487,9 +901,9 @@ function requestToPublic(row, viewerId) {
       viewerId === row.owner_id && row.status === 'pending',
     canCancel:
       viewerId === row.requester_id &&
-      ['pending', 'accepted'].includes(row.status),
+      ['pending', 'accepted'].includes(row.status) && !deliveryHasStarted(delivery),
     canComplete:
-      viewerId === receiverId && row.status === 'accepted',
+      viewerId === receiverId && row.status === 'accepted' && !deliveryBlocksReceipt(delivery),
   };
 }
 
@@ -499,6 +913,8 @@ const requestSelect = `
     l.title AS listing_title,
     l.kind AS listing_kind,
     l.unit AS listing_unit,
+    l.handoff AS listing_handoff,
+    l.category AS listing_category,
     l.owner_id,
     owner.name AS owner_name,
     requester.name AS requester_name
@@ -694,6 +1110,7 @@ async function listingRequestsApi(req, res, pathname) {
           throw new RequestError(409, 'REQUEST_STATE_CHANGED');
         }
 
+        cancelDeliveryForRequest(row.id);
         status = 'cancelled';
       } else if (data.action === 'complete') {
         // On an offer, the requester receives the help.
@@ -710,6 +1127,14 @@ async function listingRequestsApi(req, res, pathname) {
           throw new RequestError(409, 'REQUEST_STATE_CHANGED');
         }
 
+        const delivery = deliveryForRequest(row.id);
+        if (deliveryBlocksReceipt(delivery)) {
+          throw new RequestError(409, 'DELIVERY_NOT_DELIVERED');
+        }
+        if (delivery?.status === 'delivered') {
+          db.prepare(`UPDATE deliveries SET status = 'completed', updated_at = ?
+            WHERE id = ?`).run(Date.now(), delivery.id);
+        }
         status = 'completed';
       } else {
         throw new RequestError(400, 'INVALID_ACTION');
@@ -1018,6 +1443,12 @@ const server = http.createServer(async (req, res) => {
 
   try {
     const pathname = new URL(req.url, 'http://localhost').pathname;
+    if ([
+      '/api/deliveries', '/api/deliveries/mine', '/api/auth/volunteering'
+    ].includes(pathname)) {
+      return await deliveriesApi(req, res, pathname);
+    }
+
     if (
   pathname === '/api/requests' ||
   pathname === '/api/requests/mine'

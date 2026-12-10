@@ -336,7 +336,111 @@
     <div id="dashboardCompleted" class="dashboard-cards"></div>
   </details>
 </div>
+<section id="deliveryDashboard" class="account-dashboard">
+  <div class="dashboard-toolbar">
+    <h3 data-delivery-i18n="deliveryHeading">
+      Volunteer deliveries
+    </h3>
 
+    <button
+      id="refreshDeliveries"
+      class="dashboard-action"
+      type="button"
+      data-delivery-i18n="refresh">
+      Refresh deliveries
+    </button>
+  </div>
+
+  <p
+    id="deliveryMessage"
+    class="message"
+    role="status"
+    aria-live="polite"></p>
+
+  <details id="myDeliveriesSection" class="dashboard-section" open>
+    <summary>
+      <span data-delivery-i18n="myDeliveries">
+        My deliveries
+      </span>
+      <span id="myDeliveriesCount" class="dashboard-count">—</span>
+    </summary>
+
+    <div id="myDeliveriesList" class="dashboard-cards"></div>
+  </details>
+
+  <details id="deliveryOpportunitiesSection" class="dashboard-section">
+    <summary data-delivery-i18n="opportunities">
+      Delivery opportunities
+    </summary>
+
+    <div class="dashboard-settings">
+      <p
+        id="courierEnableHint"
+        class="field-help"
+        data-delivery-i18n="enableHint">
+        Enable volunteer deliveries in Account settings to view opportunities.
+      </p>
+
+      <form id="deliveryFilterForm" hidden>
+        <div class="field-grid">
+          <div>
+            <label
+              for="deliveryFilterCountry"
+              data-delivery-i18n="country">
+              Country
+            </label>
+
+            <input
+              id="deliveryFilterCountry"
+              name="country"
+              type="text"
+              maxlength="100">
+          </div>
+
+          <div>
+            <label
+              for="deliveryFilterCity"
+              data-delivery-i18n="city">
+              City
+            </label>
+
+            <input
+              id="deliveryFilterCity"
+              name="city"
+              type="text"
+              maxlength="100">
+          </div>
+        </div>
+
+        <button
+          class="dashboard-action primary"
+          type="submit"
+          data-delivery-i18n="search">
+          Search opportunities
+        </button>
+      </form>
+
+      <p
+        id="deliveryFeedMessage"
+        class="message"
+        role="status"
+        aria-live="polite"></p>
+    </div>
+
+    <div id="deliveryOpportunitiesList" class="dashboard-cards"></div>
+
+    <div class="dashboard-settings">
+      <button
+        id="moreDeliveryOpportunities"
+        class="dashboard-action"
+        type="button"
+        hidden
+        data-delivery-i18n="loadMore">
+        Load more
+      </button>
+    </div>
+  </details>
+</section>
 <details id="accountSettings" class="dashboard-section">
   <summary data-dashboard-i18n="accountSettings">
     Account settings
@@ -373,6 +477,49 @@
 
   <p id="avatarMessage" role="status" aria-live="polite"></p>
 </section>
+<form id="volunteeringSettingsForm">
+  <fieldset class="volunteer-options">
+    <legend data-delivery-i18n="volunteeringSettings">
+      Volunteering preferences
+    </legend>
+
+    <label class="checkbox-option">
+      <input
+        id="editVolunteer"
+        name="volunteer"
+        type="checkbox">
+
+      <span data-delivery-i18n="volunteerTime">
+        I would like to volunteer my time
+      </span>
+    </label>
+
+    <label class="checkbox-option">
+      <input
+        id="editCourier"
+        name="courier"
+        type="checkbox">
+
+      <span data-delivery-i18n="volunteerDelivery">
+        I can volunteer with deliveries
+      </span>
+    </label>
+  </fieldset>
+
+  <button
+    id="saveVolunteering"
+    class="dashboard-action primary"
+    type="submit"
+    data-delivery-i18n="savePreferences">
+    Save volunteering preferences
+  </button>
+
+  <p
+    id="volunteeringMessage"
+    class="message"
+    role="status"
+    aria-live="polite"></p>
+</form>
 <form id="accountTypeForm">
   <label for="editAccountType" data-i18n="editAccountTypeLabel">
     Change account type

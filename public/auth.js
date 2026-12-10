@@ -161,38 +161,22 @@ function renderMessages() {
 
 function renderControls() {
   const disabled = busy || checkingSession;
-
   document.querySelectorAll(
-    "#registerForm input, #loginForm input"
-  ).forEach(input => {
-    input.disabled = disabled;
-  });
-
-  element("registerTab").disabled = disabled;
-  element("loginTab").disabled = disabled;
-  element("logoutButton").disabled = disabled;
-
-  document.querySelectorAll(".submit-button").forEach(button => {
+    '#registerForm input, #loginForm input, #accountTypeForm select, ' +
+    '#volunteeringSettingsForm input'
+  ).forEach(input => { input.disabled = disabled; });
+  for (const id of ['registerTab', 'loginTab', 'logoutButton', 'headerLogout',
+    'saveVolunteering']) {
+    if (element(id)) element(id).disabled = disabled;
+  }
+  const labels = { registerForm: 'createAccount', loginForm: 'signIn',
+    accountTypeForm: 'saveAccountType' };
+  document.querySelectorAll('.submit-button').forEach(button => {
     button.disabled = disabled;
-
-    if (checkingSession) {
-      button.textContent = translate("checking");
-    } else if (busy) {
-      button.textContent = translate("working");
-    } else {
-      button.textContent = translate(
-       button.form.id === "registerForm"
-  ? "createAccount"
-  : button.form.id === "accountTypeForm"
-    ? "saveAccountType"
-    : "signIn"
-      );
-    }
+    const key = checkingSession ? 'checking' : busy ? 'working' : labels[button.form?.id];
+    if (key) button.textContent = translate(key);
   });
-
-  element("logoutButton").textContent = translate(
-    busy ? "working" : "signOut"
-  );
+  element('logoutButton').textContent = translate(busy ? 'working' : 'signOut');
 }
 
 function renderMode() {
@@ -635,6 +619,17 @@ document.addEventListener("keydown", event => {
     },
   };
 
+  Object.assign(dictionary.en, {
+    createDelivery: 'Arrange delivery', showDelivery: 'View delivery',
+    DELIVERY_NOT_DELIVERED: 'Wait for the courier to mark arrival before confirming receipt.',
+    DELIVERY_ALREADY_STARTED: 'The courier already collected the help. The request cannot be cancelled.',
+  });
+  Object.assign(dictionary.ar, {
+    createDelivery: 'تنظيم التوصيل', showDelivery: 'عرض التوصيل',
+    DELIVERY_NOT_DELIVERED: 'انتظر حتى يؤكد الموصّل الوصول قبل تأكيد الاستلام.',
+    DELIVERY_ALREADY_STARTED: 'أخذ الموصّل المساعدة بالفعل. لا يمكن إلغاء الطلب.',
+  });
+
   const dashboard = element("accountDashboard");
   if (!dashboard) return;
 
@@ -781,6 +776,23 @@ document.addEventListener("keydown", event => {
       actions.append(button);
     }
 
+    if (request.canCreateDelivery || request.delivery) {
+      const button = create('button', text(request.delivery ? 'showDelivery' : 'createDelivery'),
+        'dashboard-action primary');
+      button.type = 'button';
+      button.disabled = busy || checkingSession || state.acting;
+      button.addEventListener('click', () => {
+        if (busy || checkingSession) return;
+        if (request.delivery) {
+          document.dispatchEvent(new Event('qarib:show-delivery'));
+        } else {
+          document.dispatchEvent(new CustomEvent('qarib:create-delivery', {
+            detail: { request, listing: state.listings.find(item => item.id === request.listingId) },
+          }));
+        }
+      });
+      actions.append(button);
+    }
     card.append(actions);
     return card;
   }
@@ -965,7 +977,10 @@ document.addEventListener("keydown", event => {
       element("headerLogout").disabled = checkingSession;
       element("editAccountType").disabled = checkingSession;
 
-      if (user?.id === ownerId) await load();
+      if (user?.id === ownerId) {
+        await load();
+        document.dispatchEvent(new Event('qarib:request-updated'));
+      }
     }
   }
 
@@ -987,6 +1002,10 @@ document.addEventListener("keydown", event => {
       load();
     }
   }
+
+  document.addEventListener('qarib:refresh-activity', () => {
+    if (user && !state.acting) load();
+  });
 
   element("refreshDashboard").addEventListener("click", () => {
     state.notice = null;
@@ -1011,4 +1030,432 @@ document.addEventListener("keydown", event => {
   });
 
   syncSession();
+})();
+// Delivery workspace. Uses the existing account and dashboard APIs.
+(() => {
+  if (!element('deliveryDashboard')) return;
+
+  const labels = {
+    deliveryHeading: ['Volunteer deliveries', 'التوصيل التطوعي'],
+    refresh: ['Refresh deliveries', 'تحديث التوصيلات'],
+    myDeliveries: ['My deliveries', 'توصيلاتي'],
+    opportunities: ['Delivery opportunities', 'فرص التوصيل'],
+    enableHint: ['Enable volunteer deliveries in Account settings to view opportunities.', 'فعّل التطوع بالتوصيل في إعدادات الحساب لعرض الفرص.'],
+    country: ['Country', 'الدولة'], city: ['City', 'المدينة'],
+    search: ['Search opportunities', 'البحث عن فرص'], loadMore: ['Load more', 'عرض المزيد'],
+    volunteeringSettings: ['Volunteering preferences', 'إعدادات التطوع'],
+    volunteerTime: ['I would like to volunteer my time', 'أرغب في التطوع بوقتي'],
+    volunteerDelivery: ['I can volunteer with deliveries', 'أستطيع التطوع بالتوصيل'],
+    savePreferences: ['Save volunteering preferences', 'حفظ إعدادات التطوع'],
+    loading: ['Loading…', 'جارٍ التحميل…'], empty: ['No deliveries here yet.', 'لا توجد مهام توصيل هنا بعد.'],
+    failed: ['Could not load deliveries. Try refreshing.', 'تعذّر تحميل التوصيلات. حاول التحديث مجددًا.'],
+    saved: ['Saved successfully.', 'تم الحفظ بنجاح.'],
+    create: ['Arrange volunteer delivery', 'تنظيم توصيل تطوعي'],
+    createHint: ['Enter public neighbourhoods only. Each party adds their own exact address after the task is created. The task opens to couriers when both addresses are ready.', 'اكتب الأحياء العامة فقط. بعد إنشاء المهمة، يدخل كل طرف عنوانه الدقيق. تظهر المهمة للمتطوعين بعد اكتمال العنوانين.'],
+    pickupArea: ['Collection neighbourhood', 'حي الاستلام'],
+    dropoffArea: ['Destination neighbourhood', 'حي الوجهة'],
+    availableFrom: ['Collection starts', 'بداية وقت الاستلام'],
+    availableUntil: ['Collection deadline', 'آخر وقت للاستلام'],
+    localTime: ['Times use your device time zone. The collection deadline must not exceed the post end time.', 'الأوقات حسب توقيت جهازك. يجب ألا يتجاوز آخر وقت للاستلام نهاية مدة الإعلان.'],
+    createTask: ['Create delivery task', 'إنشاء مهمة التوصيل'],
+    draft: ['Waiting for addresses', 'بانتظار العناوين'], open: ['Looking for a courier', 'البحث عن متطوع للتوصيل'],
+    assigned: ['Courier approved', 'تمت الموافقة على الموصّل'], picked_up: ['Collected — in transit', 'تم الاستلام — في الطريق'],
+    delivered: ['Arrived — waiting for receipt confirmation', 'وصلت — بانتظار تأكيد المستفيد'],
+    completed: ['Receipt confirmed', 'تم تأكيد الاستلام'], cancelled: ['Cancelled', 'ملغاة'],
+    pending: ['Awaiting approval', 'بانتظار الموافقة'], approved: ['Approved', 'مقبول'],
+    declined: ['Declined', 'مرفوض'], withdrawn: ['Withdrawn', 'تم الانسحاب'],
+    apply: ['Offer to deliver', 'أعرض التوصيل'], withdraw: ['Withdraw my application', 'سحب ترشحي'],
+    approve: ['Approve courier', 'الموافقة على الموصّل'], decline: ['Decline', 'رفض'],
+    release: ['Withdraw before collection', 'الانسحاب قبل أخذ المساعدة'],
+    cancel: ['Cancel delivery task', 'إلغاء مهمة التوصيل'], reopen: ['Reopen delivery task', 'إعادة فتح المهمة'],
+    pickup: ['I collected the help', 'استلمت المساعدة للتوصيل'],
+    deliver: ['I arrived at the destination', 'وصلت إلى الوجهة'],
+    confirm: ['Confirm I received the help', 'تأكيد استلامي للمساعدة'],
+    confirmReceipt: ['Confirm only if you actually received the help. Continue?', 'أكّد فقط إذا استلمت المساعدة فعليًا. هل تريد المتابعة؟'],
+    confirmPickup: ['Confirm that you actually collected the help?', 'هل تؤكد أنك أخذت المساعدة فعليًا للتوصيل؟'],
+    confirmDeliver: ['Confirm that you reached the recipient with the help?', 'هل تؤكد أنك وصلت بالمساعدة إلى المستفيد؟'],
+    confirmCancel: ['Cancel this delivery task? This does not cancel the accepted help request.', 'هل تريد إلغاء مهمة التوصيل؟ هذا لا يلغي طلب المساعدة المقبول.'],
+    confirmRelease: ['Withdraw from this delivery? The task will look for another courier.', 'هل تريد الانسحاب من التوصيل؟ ستعود المهمة للبحث عن متطوع آخر.'],
+    confirmDecline: ['Decline this courier application?', 'هل تريد رفض ترشح هذا المتطوع؟'],
+    editDetails: ['Enter or edit my delivery details', 'إدخال أو تعديل معلوماتي للتوصيل'],
+    myPickup: ['My collection address', 'عنواني لتسليم المساعدة للموصّل'],
+    myDropoff: ['My destination address', 'عنواني لاستقبال المساعدة'],
+    contact: ['Contact instructions or phone — optional', 'تعليمات التواصل أو رقم الهاتف — اختياري'],
+    privateHint: ['Exact addresses and contact details are shared only with the two parties and the approved courier.', 'العناوين الدقيقة ومعلومات التواصل تظهر فقط للطرفين والموصّل الموافق عليه.'],
+    saveDetails: ['Save my details', 'حفظ معلوماتي'],
+    close: ['Close', 'إغلاق'], privateDetails: ['Private delivery details', 'معلومات التوصيل الخاصة'],
+    pickupAddress: ['Collection address', 'عنوان أخذ المساعدة'], dropoffAddress: ['Destination address', 'عنوان المستفيد'],
+    pickupContact: ['Collection contact', 'التواصل عند أخذ المساعدة'], dropoffContact: ['Recipient contact', 'التواصل مع المستفيد'],
+    pickupReady: ['Collection address ready', 'عنوان أخذ المساعدة جاهز'], dropoffReady: ['Destination address ready', 'عنوان المستفيد جاهز'],
+    yes: ['Yes', 'نعم'], no: ['Not yet', 'ليس بعد'], courier: ['Courier', 'الموصّل'],
+    applications: ['Courier applications', 'ترشيحات الموصّلين'], noApplications: ['No courier applications yet.', 'لا توجد ترشيحات للتوصيل بعد.'],
+    myApplication: ['My application', 'ترشحي'], quantity: ['Quantity', 'العدد'],
+    meals: ['meals', 'وجبات'], baskets: ['baskets', 'سلال'], items: ['items', 'قطع'],
+    volunteers: ['volunteers', 'متطوعون'], deliveries: ['deliveries', 'عمليات توصيل'],
+    pickupWindow: ['Collection can be confirmed only during the collection window.', 'يمكن تأكيد أخذ المساعدة خلال الفترة المحددة للاستلام فقط.'],
+    expired: ['Collection window ended', 'انتهت فترة أخذ المساعدة'],
+    limited: ['Shows up to 200 recent delivery tasks.', 'تُعرض أحدث 200 مهمة توصيل كحد أقصى.'],
+    invalidDates: ['Choose an end time after the start time, in the future, and within the post availability.', 'اختر وقت نهاية بعد البداية وفي المستقبل، ضمن مدة الإعلان.'],
+    SIGN_IN_REQUIRED: ['Your session expired. Reload and sign in again.', 'انتهت جلسة الدخول. حدّث الصفحة وسجّل الدخول مجددًا.'],
+    COURIER_REQUIRED: ['Enable volunteer deliveries in your account settings first.', 'فعّل التطوع بالتوصيل من إعدادات حسابك أولًا.'],
+    NOT_ALLOWED: ['Your account cannot perform this action.', 'لا يملك حسابك صلاحية هذا الإجراء.'],
+    DELIVERY_STATE_CHANGED: ['This task changed. Refresh deliveries.', 'تغيّرت حالة المهمة. حدّث التوصيلات.'],
+    REQUEST_STATE_CHANGED: ['The help request must still be accepted.', 'يجب أن يبقى طلب المساعدة مقبولًا.'],
+    DELIVERY_EXPIRED: ['The collection window has ended.', 'انتهت فترة أخذ المساعدة.'],
+    INVALID_DATES: ['Check the collection dates and the post end time.', 'تحقق من أوقات أخذ المساعدة ونهاية الإعلان.'],
+    INVALID_LISTING: ['Check the fields and their lengths.', 'تحقق من الحقول وطول النصوص.'],
+    DELIVERY_ALREADY_EXISTS: ['A delivery task already exists for this response. Refresh deliveries.', 'توجد مهمة توصيل لهذا الرد بالفعل. حدّث التوصيلات.'],
+    DELIVERY_NOT_APPLICABLE: ['Volunteer delivery is available for food or essential supplies marked as needing a courier.', 'التوصيل التطوعي متاح للطعام والمستلزمات المعلَّمة بأنها تحتاج متطوعًا للتوصيل.'],
+    DELIVERY_NOT_FOUND: ['This delivery could not be found.', 'لم يتم العثور على مهمة التوصيل.'],
+    APPLICATION_ALREADY_EXISTS: ['You have already applied for this delivery.', 'سبق أن ترشحت لهذه المهمة.'],
+    COURIER_UNAVAILABLE: ['This person has disabled volunteer deliveries.', 'هذا المتطوع أوقف التطوع بالتوصيل.'],
+    OUTSIDE_PICKUP_WINDOW: ['Collection can only be confirmed within the specified time window.', 'لا يمكن تأكيد أخذ المساعدة خارج الفترة المحددة.'],
+    OWN_DELIVERY: ['A party to the request cannot apply as its volunteer courier.', 'لا يمكن لطرف في الطلب الترشح كموصّل تطوعي لنفس المهمة.'],
+    TOO_MANY_ATTEMPTS: ['Too many attempts. Wait before trying again.', 'محاولات كثيرة. انتظر قبل إعادة المحاولة.'],
+    connectionError: ['Could not connect to the server.', 'تعذّر الاتصال بالسيرفر.'],
+  };
+  const t = key => labels[key]?.[language === 'ar' ? 1 : 0] ||
+    (translations[language][key] || labels.failed[language === 'ar' ? 1 : 0]);
+  const state = { ownerId: null, courier: null, tasks: [], feed: [], cursor: null,
+    loading: false, feedLoading: false, loadError: false, acting: false,
+    version: 0, feedVersion: 0, notice: null, feedNotice: null, prefNotice: null };
+  const el = element;
+  const make = (tag, value, cls) => {
+    const n = document.createElement(tag);
+    if (value !== undefined) n.textContent = value;
+    if (cls) n.className = cls;
+    return n;
+  };
+  function localDate(value) {
+    const date = new Date(value);
+    if (!Number.isFinite(date.getTime())) return '—';
+    return new Intl.DateTimeFormat(language === 'ar' ? 'ar-MA' : 'en-GB',
+      { dateStyle: 'medium', timeStyle: 'short' }).format(date);
+  }
+  function localInput(value) {
+    const date = new Date(value);
+    return new Date(date.getTime() - date.getTimezoneOffset() * 60000)
+      .toISOString().slice(0, 16);
+  }
+  function meta(parent, key, value) {
+    if (value !== undefined && value !== null && value !== '') {
+      parent.append(make('p', `${t(key)}: ${value}`, 'dashboard-meta'));
+    }
+  }
+  function translated(tag, key, cls) {
+    const n = make(tag, t(key), cls);
+    n.dataset.deliveryI18n = key;
+    return n;
+  }
+  function actionButton(key, handler, style = '') {
+    const b = translated('button', key, `dashboard-action ${style}`);
+    b.type = 'button'; b.disabled = busy || checkingSession || state.acting;
+    b.addEventListener('click', handler); return b;
+  }
+  function notice(id, message) {
+    el(id).textContent = message ? t(message.key) : '';
+    el(id).dataset.kind = message?.kind || '';
+  }
+
+  const modal = document.createElement('dialog');
+  modal.setAttribute('aria-labelledby', 'deliveryModalTitle');
+  Object.assign(modal.style, { width: 'min(640px, 94vw)', maxHeight: '90dvh',
+    overflowY: 'auto', border: '1px solid #dedfd4', borderRadius: '18px',
+    padding: '24px', color: '#203c34', background: '#fffdf8' });
+  const heading = make('h2'); heading.id = 'deliveryModalTitle';
+  const close = actionButton('close', () => { if (!state.acting) modal.close(); });
+  const modalBody = make('div');
+  modal.append(close, heading, modalBody); document.body.append(modal);
+  modal.addEventListener('cancel', event => { if (state.acting) event.preventDefault(); });
+
+  function field(form, key, name, value = '', type = 'text', max = 100, required = true) {
+    const label = make('label');
+    label.append(translated('span', key));
+    Object.assign(label.style, { display: 'block', marginBlock: '14px 6px', fontWeight: '700' });
+    const input = document.createElement(type === 'textarea' ? 'textarea' : 'input');
+    if (type !== 'textarea') input.type = type;
+    input.name = name; input.value = value; input.required = required;
+    if (type !== 'datetime-local') input.maxLength = max;
+    if (type === 'textarea') input.rows = 3;
+    Object.assign(input.style, { display: 'block', width: '100%', padding: '11px',
+      border: '1px solid #cbd1c6', borderRadius: '8px', font: 'inherit',
+      color: '#203c34', background: 'white' });
+    label.append(input); form.append(label); return input;
+  }
+  function openForm(key) {
+    if (busy || state.acting || !user) return null;
+    heading.dataset.deliveryI18n = key; heading.textContent = t(key);
+    modalBody.replaceChildren();
+    const form = make('form');
+    const status = make('p', '', 'message'); status.setAttribute('role', 'status');
+    modalBody.append(form, status);
+    if (!modal.open) modal.showModal();
+    return { form, status };
+  }
+  function showCreate(request, listing) {
+    const view = openForm('create'); if (!view) return;
+    const { form, status } = view;
+    form.append(translated('p', 'createHint', 'field-help'));
+    field(form, 'country', 'country', listing?.country || user.country);
+    field(form, 'city', 'city', listing?.city || user.city);
+    field(form, 'pickupArea', 'pickupArea', request.listingKind === 'offer' ? listing?.area || '' : '');
+    field(form, 'dropoffArea', 'dropoffArea', request.listingKind === 'request' ? listing?.area || '' : '');
+    const start = field(form, 'availableFrom', 'availableFrom', localInput(Date.now()), 'datetime-local');
+    const postEnd = Date.parse(listing?.availableUntil || '');
+    const endValue = Math.min(Date.now() + 3600000, Number.isFinite(postEnd) ? postEnd : Infinity);
+    const end = field(form, 'availableUntil', 'availableUntil', localInput(endValue), 'datetime-local');
+    form.append(translated('p', 'localTime', 'field-help'));
+    if (Number.isFinite(postEnd)) meta(form, 'availableUntil', localDate(postEnd));
+    const submit = translated('button', 'createTask', 'dashboard-action primary');
+    submit.type = 'submit'; form.append(submit);
+    form.addEventListener('submit', async event => {
+      event.preventDefault(); if (busy || !form.reportValidity()) return;
+      const from = new Date(start.value); const until = new Date(end.value);
+      if (!Number.isFinite(from.getTime()) || !Number.isFinite(until.getTime()) ||
+          until <= from || until.getTime() <= Date.now() ||
+          (Number.isFinite(postEnd) && until.getTime() > postEnd)) {
+        status.textContent = t('invalidDates'); status.dataset.kind = 'error'; return;
+      }
+      const data = Object.fromEntries(new FormData(form));
+      data.action = 'create'; data.requestId = request.id;
+      data.availableFrom = from.toISOString(); data.availableUntil = until.toISOString();
+      await mutate('/api/deliveries', data, status, true);
+    });
+  }
+  function showDetails(task) {
+    const view = openForm('editDetails'); if (!view) return;
+    const { form, status } = view;
+    const pickup = task.myDetailsSide === 'pickup';
+    form.append(translated('p', 'privateHint', 'field-help'));
+    const address = field(form, pickup ? 'myPickup' : 'myDropoff', 'address',
+      pickup ? task.pickupAddress : task.dropoffAddress, 'textarea', 500);
+    address.minLength = 5;
+    field(form, 'contact', 'contact', pickup ? task.pickupContact : task.dropoffContact,
+      'text', 200, false);
+    const submit = translated('button', 'saveDetails', 'dashboard-action primary');
+    submit.type = 'submit'; form.append(submit);
+    form.addEventListener('submit', async event => {
+      event.preventDefault(); if (busy || !form.reportValidity()) return;
+      await mutate('/api/deliveries', {
+        ...Object.fromEntries(new FormData(form)), action: 'details', deliveryId: task.id,
+      }, status, true);
+    });
+  }
+
+  function taskCard(task) {
+    const card = make('article', undefined, 'dashboard-card');
+    const head = make('div', undefined, 'dashboard-card-header');
+    const badge = make('span', t(task.status), 'dashboard-status');
+    badge.dataset.status = task.status;
+    head.append(make('h3', task.listingTitle), badge); card.append(head);
+    card.append(make('p', [task.city, task.country].join(' · '), 'dashboard-meta'));
+    meta(card, 'quantity', `${task.quantity} ${t(task.unit)}`);
+    meta(card, 'pickupArea', task.pickupArea); meta(card, 'dropoffArea', task.dropoffArea);
+    meta(card, 'availableFrom', localDate(task.availableFrom));
+    meta(card, 'availableUntil', localDate(task.availableUntil));
+    if (['open', 'draft', 'assigned'].includes(task.status) &&
+        Date.parse(task.availableUntil) <= Date.now()) card.append(translated('p', 'expired'));
+    if (task.myApplication) meta(card, 'myApplication', t(task.myApplication.status));
+    if (task.pickupReady !== undefined) {
+      meta(card, 'pickupReady', t(task.pickupReady ? 'yes' : 'no'));
+      meta(card, 'dropoffReady', t(task.dropoffReady ? 'yes' : 'no'));
+    }
+    if (task.courierName) meta(card, 'courier', task.courierName);
+    if (task.pickupAddress !== undefined && task.status !== 'cancelled') {
+      const details = make('details');
+      details.append(translated('summary', 'privateDetails'));
+      meta(details, 'pickupAddress', task.pickupAddress);
+      meta(details, 'pickupContact', task.pickupContact);
+      meta(details, 'dropoffAddress', task.dropoffAddress);
+      meta(details, 'dropoffContact', task.dropoffContact);
+      details.append(translated('p', 'privateHint', 'field-help')); card.append(details);
+    }
+    const actions = make('div', undefined, 'dashboard-card-actions');
+    if (task.canEditDetails) actions.append(actionButton('editDetails', () => showDetails(task), 'primary'));
+    const choices = [
+      ['apply', task.canApply, '', 'primary'], ['withdraw', task.canWithdraw, '', ''],
+      ['release', task.canRelease, 'confirmRelease', 'danger'],
+      ['cancel', task.canCancel, 'confirmCancel', 'danger'],
+      ['reopen', task.canReopen, '', ''], ['pickup', task.canPickUp, 'confirmPickup', 'primary'],
+      ['deliver', task.canMarkDelivered, 'confirmDeliver', 'primary'],
+      ['confirm', task.canConfirmReceipt, 'confirmReceipt', 'primary'],
+    ];
+    for (const [action, allowed, question, style] of choices) {
+      if (!allowed) continue;
+      actions.append(actionButton(action, async () => {
+        if (question && !window.confirm(t(question))) return;
+        await mutate('/api/deliveries', { action, deliveryId: task.id });
+      }, style));
+    }
+    card.append(actions);
+    if (task.canRelease && !task.canPickUp) card.append(translated('p', 'pickupWindow', 'field-help'));
+    if (task.applications !== undefined) {
+      const applications = make('details');
+      applications.append(translated('summary', 'applications'));
+      if (!task.applications.length) applications.append(translated('p', 'noApplications', 'dashboard-empty'));
+      for (const application of task.applications) {
+        const entry = make('div', undefined, 'dashboard-card');
+        entry.append(make('p', application.courierName), make('span', t(application.status), 'dashboard-status'));
+        if (task.canReview && application.status === 'pending') {
+          const buttons = make('div', undefined, 'dashboard-card-actions');
+          for (const action of ['approve', 'decline']) buttons.append(actionButton(action, async () => {
+            if (action === 'decline' && !window.confirm(t('confirmDecline'))) return;
+            await mutate('/api/deliveries', { action, deliveryId: task.id, applicationId: application.id });
+          }, action === 'approve' ? 'primary' : 'danger'));
+          entry.append(buttons);
+        }
+        applications.append(entry);
+      }
+      card.append(applications);
+    }
+    return card;
+  }
+
+  function render() {
+    document.querySelectorAll('[data-delivery-i18n]').forEach(n => {
+      n.textContent = t(n.dataset.deliveryI18n);
+    });
+    const enabled = Boolean(user?.courier);
+    el('courierEnableHint').hidden = enabled;
+    el('deliveryFilterForm').hidden = !enabled;
+    el('myDeliveriesCount').textContent = state.loading || state.loadError ? '—' : String(state.tasks.length);
+    el('myDeliveriesList').setAttribute('aria-busy', String(state.loading));
+    el('myDeliveriesList').replaceChildren(...(state.loading || state.loadError
+      ? [make('p', t(state.loading ? 'loading' : 'failed'), 'dashboard-empty')]
+      : state.tasks.length ? state.tasks.map(taskCard) : [translated('p', 'empty', 'dashboard-empty')]));
+    el('deliveryOpportunitiesList').setAttribute('aria-busy', String(state.feedLoading));
+    el('deliveryOpportunitiesList').replaceChildren(...(!enabled ? [] :
+      state.feed.length ? state.feed.map(taskCard) :
+        state.feedLoading ? [translated('p', 'loading', 'dashboard-empty')] :
+          state.feedNotice ? [] : [translated('p', 'empty', 'dashboard-empty')]));
+    el('moreDeliveryOpportunities').hidden = !enabled || !state.cursor;
+    el('moreDeliveryOpportunities').disabled = busy || state.feedLoading;
+    el('refreshDeliveries').disabled = busy || state.loading;
+    el('saveVolunteering').disabled = busy || checkingSession;
+    notice('deliveryMessage', state.notice || (state.loadError ? { key: 'failed', kind: 'error' } : null));
+    notice('deliveryFeedMessage', state.feedNotice);
+    notice('volunteeringMessage', state.prefNotice);
+    close.disabled = state.acting;
+  }
+
+  async function loadMine() {
+    if (!user) return;
+    const ownerId = user.id; const version = ++state.version;
+    state.loading = true; state.loadError = false; render();
+    try {
+      const result = await api('/api/deliveries/mine');
+      if (ownerId !== user?.id || version !== state.version) return;
+      if (!Array.isArray(result.deliveries)) throw new Error('failed');
+      state.tasks = result.deliveries;
+    } catch (error) {
+      if (ownerId !== user?.id || version !== state.version) return;
+      state.tasks = []; state.loadError = true;
+      state.notice = { key: labels[error.message] ? error.message : 'failed', kind: 'error' };
+    } finally {
+      if (ownerId === user?.id && version === state.version) { state.loading = false; render(); }
+    }
+  }
+  async function loadFeed(append = false) {
+    if (!user?.courier) return;
+    if (append && (state.feedLoading || !state.cursor)) return;
+    const ownerId = user.id; const version = ++state.feedVersion;
+    const params = new URLSearchParams();
+    for (const [key, value] of new FormData(el('deliveryFilterForm'))) {
+      if (String(value).trim()) params.set(key, String(value).trim());
+    }
+    if (append) params.set('cursor', state.cursor);
+    state.feedLoading = true; state.feedNotice = null; render();
+    try {
+      const result = await api(`/api/deliveries?${params}`);
+      if (ownerId !== user?.id || version !== state.feedVersion) return;
+      if (!Array.isArray(result.deliveries)) throw new Error('failed');
+      state.feed = append ? [...state.feed, ...result.deliveries] : result.deliveries;
+      state.cursor = result.nextCursor || null;
+    } catch (error) {
+      if (ownerId !== user?.id || version !== state.feedVersion) return;
+      if (!append) state.feed = [];
+      state.cursor = null;
+      state.feedNotice = { key: labels[error.message] ? error.message : 'failed', kind: 'error' };
+    } finally {
+      if (ownerId === user?.id && version === state.feedVersion) { state.feedLoading = false; render(); }
+    }
+  }
+  async function reload() {
+    await Promise.all([loadMine(), user?.courier ? loadFeed() : Promise.resolve()]);
+  }
+  async function mutate(path, data, status = null, closeAfter = false) {
+    if (busy || checkingSession || state.acting || !user) return;
+    const ownerId = user.id;
+    state.acting = true; busy = true; state.notice = null;
+    renderControls(); render();
+    modal.querySelectorAll('input, textarea, button').forEach(n => { n.disabled = true; });
+    try {
+      const result = await api(path, data);
+      if (ownerId !== user?.id) return;
+      if (path === '/api/auth/volunteering') {
+        user = result.user; state.courier = Boolean(user.courier);
+        el('editVolunteer').checked = user.volunteer;
+        el('editCourier').checked = user.courier;
+        state.prefNotice = { key: 'saved', kind: 'success' };
+        if (!user.courier) { state.feedVersion++; state.feed = []; state.cursor = null; state.feedNotice = null; }
+        renderAccount();
+      }
+      state.notice = { key: 'saved', kind: 'success' };
+      if (closeAfter) modal.close();
+      document.dispatchEvent(new Event('qarib:refresh-activity'));
+    } catch (error) {
+      const key = labels[error.message] || translations[language][error.message] ? error.message : 'failed';
+      state.notice = { key, kind: 'error' };
+      if (status) { status.textContent = t(key); status.dataset.kind = 'error'; }
+      if (path === '/api/auth/volunteering') state.prefNotice = { key, kind: 'error' };
+    } finally {
+      state.acting = false; busy = false; renderControls();
+      modal.querySelectorAll('input, textarea, button').forEach(n => { n.disabled = false; });
+      if (ownerId === user?.id) await reload();
+      render();
+    }
+  }
+
+  function sync() {
+    if (!user) {
+      state.version++; state.feedVersion++; state.ownerId = null; state.courier = null;
+      state.tasks = []; state.feed = []; state.cursor = null;
+      state.loading = false; state.feedLoading = false; state.loadError = false;
+      state.notice = null; state.prefNotice = null; state.feedNotice = null;
+      el('volunteeringSettingsForm').reset(); el('deliveryFilterForm').reset();
+      if (modal.open) modal.close(); modalBody.replaceChildren(); render(); return;
+    }
+    if (state.ownerId !== user.id || state.courier !== Boolean(user.courier)) {
+      state.ownerId = user.id; state.courier = Boolean(user.courier);
+      el('editVolunteer').checked = Boolean(user.volunteer);
+      el('editCourier').checked = Boolean(user.courier);
+      el('deliveryFilterCountry').value = user.country || '';
+      el('deliveryFilterCity').value = user.city || '';
+      reload();
+    }
+  }
+  el('volunteeringSettingsForm').addEventListener('submit', async event => {
+    event.preventDefault();
+    await mutate('/api/auth/volunteering', {
+      volunteer: el('editVolunteer').checked, courier: el('editCourier').checked,
+    });
+  });
+  el('deliveryFilterForm').addEventListener('submit', event => {
+    event.preventDefault(); if (!busy) loadFeed();
+  });
+  el('moreDeliveryOpportunities').addEventListener('click', () => { if (!busy) loadFeed(true); });
+  el('refreshDeliveries').addEventListener('click', () => {
+    if (!busy) { state.notice = null; reload(); }
+  });
+  document.addEventListener('qarib:create-delivery', event => showCreate(event.detail.request, event.detail.listing));
+  document.addEventListener('qarib:show-delivery', () => {
+    el('myDeliveriesSection').open = true;
+    el('deliveryDashboard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (!busy) reload();
+  });
+  document.addEventListener('qarib:request-updated', () => { if (!busy && user) reload(); });
+  new MutationObserver(sync).observe(el('accountArea'), { attributes: true, attributeFilter: ['hidden'] });
+  new MutationObserver(render).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
+  window.addEventListener('pageshow', () => { if (user && !busy) reload(); });
+  sync(); render();
 })();
