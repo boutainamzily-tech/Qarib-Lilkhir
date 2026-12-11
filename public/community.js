@@ -205,6 +205,7 @@
   }
 
   function errorKey(error) {
+    if (Object.hasOwn(words.en, error.message)) return error.message;
     if (error.status === 401) return "signIn";
     if (error.status === 404) return "unavailable";
     return "failed";
@@ -274,7 +275,7 @@
   function renderListings() {
     $("listingGrid").replaceChildren(...listings.map(makeCard));
     $("emptyState").hidden =
-      loading || listings.length > 0 || Boolean(pageMessage);
+      loading || listings.length > 0 || pageMessage?.kind === 'error';
 
     $("listingCount").textContent = loading
       ? t("loading")
@@ -442,7 +443,7 @@ function fixTranslationKeys() {
   document.querySelectorAll("[data-i18n]").forEach((item) => {
     if (words.en[item.dataset.i18n] !== undefined) return;
 
-    const originalText = item.textContent.trim();
+    const originalText = item.textContent.replace(/\s+/g, ' ').trim();
     const matchingKey = aliases[originalText] ||
       Object.keys(words.en).find(
         (key) => words.en[key] === originalText,
@@ -532,36 +533,6 @@ function fixTranslationKeys() {
     }
   }
 
-  async function loadOwnListings() {
-    $("myActivity").hidden = !user;
-    if (!user) return;
-
-    try {
-      const result = await api("/api/listings/mine");
-      const items = Array.isArray(result.listings)
-        ? result.listings
-        : [];
-
-      $("activityList").replaceChildren(
-        ...items.map((listing) => {
-          const card = node("article", undefined, "activity-card");
-          card.append(node("h3", listing.title));
-
-          const button = node("button", t("details"), "button secondary");
-          button.type = "button";
-          button.addEventListener("click", () => openDetails(listing));
-          card.append(button);
-          return card;
-        }),
-      );
-
-      if (!items.length) {
-        $("activityList").append(node("p", t("noActivity")));
-      }
-    } catch {
-      $("activityList").replaceChildren(node("p", t("unavailable")));
-    }
-  }
   // Request translations
   Object.assign(words.en, {
     signIn: "Please sign in to publish or respond to a post.",
@@ -645,8 +616,55 @@ function fixTranslationKeys() {
     confirmReceipt: "أكّد فقط إذا كنت قد استلمت المساعدة فعليًا. هل تريد المتابعة؟",
   });
 
+
+  Object.assign(words.en, {
+    ownListing: 'This is your post. Manage it and its responses in My account.',
+    goAccount: 'Manage my activity',
+    titleTooShort: 'Write a title of 5 to 120 characters.',
+    descriptionTooShort: 'Write a description of 15 to 2000 characters.',
+    requiredLocation: 'Enter both the country and city.',
+    publicConsentRequired: 'Confirm that you understand this post will be public.',
+    invalidForm: 'Check the required fields before publishing.',
+    INVALID_LISTING: 'Check the title (5–120 characters), description (15–2000), location and selected options.',
+    INVALID_DATES: 'The end time must be after the start time and in the future.',
+    INVALID_QUANTITY: 'Enter a whole number between 1 and 10000.',
+    INVALID_MESSAGE: 'Your message must not exceed 1000 characters.',
+    INVALID_FILTER: 'Check the search filters. Text fields must not exceed 100 characters.',
+    LISTING_CLOSED: 'This post has been closed. Refresh to see available posts.',
+    DELIVERY_NOT_DELIVERED: 'Wait for the courier to confirm arrival. Follow delivery in My account.',
+    DELIVERY_ALREADY_STARTED: 'The courier already collected the help; this request cannot be cancelled.',
+    TOO_MANY_ATTEMPTS: 'Too many attempts. Please wait 15 minutes before trying again.',
+    ORIGIN_NOT_ALLOWED: 'Open the site using its official address, then try again.',
+    ORIGIN_REQUIRED: 'The request could not be verified. Refresh the page and try again.',
+    REQUEST_TOO_LARGE: 'The submitted information is too large. Shorten the text.',
+    SERVER_ERROR: 'The server could not complete this request. Please try again.',
+    closed: 'Closed', sessionFailed: 'Your session could not be checked. Refresh before continuing.',
+  });
+  Object.assign(words.ar, {
+    ownListing: 'هذا إعلانك. يمكنك إدارته ومتابعة الردود من حسابك.',
+    goAccount: 'إدارة نشاطي من حسابي',
+    titleTooShort: 'اكتب عنوانًا من 5 إلى 120 حرفًا.',
+    descriptionTooShort: 'اكتب وصفًا من 15 إلى 2000 حرف.',
+    requiredLocation: 'أدخل الدولة والمدينة معًا.',
+    publicConsentRequired: 'أكّد فهمك أن الإعلان سيكون ظاهرًا للعموم.',
+    invalidForm: 'تحقق من الحقول المطلوبة قبل النشر.',
+    INVALID_LISTING: 'تحقق من العنوان (5–120 حرفًا)، والوصف (15–2000)، والموقع والاختيارات.',
+    INVALID_DATES: 'يجب أن يكون وقت النهاية بعد البداية وفي المستقبل.',
+    INVALID_QUANTITY: 'أدخل عددًا صحيحًا بين 1 و10000.',
+    INVALID_MESSAGE: 'يجب ألا تتجاوز الرسالة 1000 حرف.',
+    INVALID_FILTER: 'تحقق من مرشحات البحث. يجب ألا تتجاوز الحقول النصية 100 حرف.',
+    LISTING_CLOSED: 'أُغلق هذا الإعلان. حدّث الصفحة لعرض الإعلانات المتاحة.',
+    DELIVERY_NOT_DELIVERED: 'انتظر تأكيد الموصّل الوصول. تابع التوصيل من حسابك.',
+    DELIVERY_ALREADY_STARTED: 'أخذ الموصّل المساعدة بالفعل؛ لا يمكن إلغاء هذا الطلب.',
+    TOO_MANY_ATTEMPTS: 'محاولات كثيرة. انتظر 15 دقيقة قبل إعادة المحاولة.',
+    ORIGIN_NOT_ALLOWED: 'افتح الموقع باستعمال عنوانه الرسمي، ثم حاول مجددًا.',
+    ORIGIN_REQUIRED: 'تعذّر التحقق من الطلب. حدّث الصفحة وحاول مجددًا.',
+    REQUEST_TOO_LARGE: 'حجم المعلومات المرسلة كبير. اختصر النصوص.',
+    SERVER_ERROR: 'تعذّر على السيرفر إتمام الطلب. حاول مجددًا.',
+    closed: 'مغلق', sessionFailed: 'تعذّر التحقق من جلسة الدخول. حدّث الصفحة قبل المتابعة.',
+  });
+
   let detailVersion = 0;
-  let activityVersion = 0;
   let requestBusy = false;
 
   function requestErrorKey(error) {
@@ -809,6 +827,14 @@ function fixTranslationKeys() {
       return;
     }
 
+    if (listing.ownerId === user.id) {
+      actions.append(node('p', t('ownListing')));
+      const link = node('a', t('goAccount'), 'button secondary');
+      link.href = '/auth.html';
+      actions.append(link);
+      return;
+    }
+
     actions.append(node("p", t("loading")));
 
     try {
@@ -844,6 +870,8 @@ function fixTranslationKeys() {
 
         if (active) {
           actions.append(node("p", t("requestExists")));
+        } else if (listing.closed) {
+          actions.append(node('p', t('closed')));
         } else if (expired) {
           actions.append(node("p", t("expired")));
         } else if (!eligible) {
@@ -959,32 +987,9 @@ function fixTranslationKeys() {
   }
 
   async function loadActivity() {
-    const version = ++activityVersion;
-    await loadOwnListings();
-
-    if (!user || version !== activityVersion) return;
-
-    const section = node("section");
-    section.append(node("h3", t("requestsTitle")));
-    $("activityList").append(section);
-
-    try {
-      const result = await api("/api/requests/mine");
-
-      if (version !== activityVersion) return;
-      if (!Array.isArray(result.requests)) {
-        throw new Error("INVALID_DATA");
-      }
-
-      if (result.requests.length) {
-        section.append(...result.requests.map(requestCard));
-      } else {
-        section.append(node("p", t("noRequests")));
-      }
-    } catch {
-      if (version !== activityVersion) return;
-      section.append(node("p", t("requestsFailed")));
-    }
+    const section = $('myActivity');
+    if (section) section.hidden = true;
+    $('activityList')?.replaceChildren();
   }
 
   function updateFoodFields() {
@@ -1058,9 +1063,44 @@ function fixTranslationKeys() {
 
   $("publishForm").addEventListener("submit", async (event) => {
     event.preventDefault();
-    if (publishing || !$("publishForm").reportValidity()) return;
+    if (publishing) return;
 
-    const data = new FormData($("publishForm"));
+    const form = $('publishForm');
+    const data = new FormData(form);
+    const checks = [
+      ['title', 'listingTitle', 5, 120, 'titleTooShort'],
+      ['description', 'listingDescription', 15, 2000, 'descriptionTooShort'],
+      ['country', 'listingCountry', 1, 100, 'requiredLocation'],
+      ['city', 'listingCity', 1, 100, 'requiredLocation'],
+    ];
+    for (const [name, id, minimum, maximum, key] of checks) {
+      const value = String(data.get(name) || '').trim();
+      if (value.length < minimum || value.length > maximum) {
+        publishMessage = { key, kind: 'error' };
+        showMessage('publishMessage', publishMessage);
+        $(id).focus();
+        return;
+      }
+    }
+    const quantity = Number(data.get('quantity'));
+    if (!Number.isInteger(quantity) || quantity < 1 || quantity > 10000) {
+      publishMessage = { key: 'INVALID_QUANTITY', kind: 'error' };
+      showMessage('publishMessage', publishMessage);
+      $('listingQuantity').focus();
+      return;
+    }
+    if (!$('publicConsent').checked) {
+      publishMessage = { key: 'publicConsentRequired', kind: 'error' };
+      showMessage('publishMessage', publishMessage);
+      $('publicConsent').focus();
+      return;
+    }
+    if (!form.checkValidity()) {
+      publishMessage = { key: 'invalidForm', kind: 'error' };
+      showMessage('publishMessage', publishMessage);
+      form.querySelector(':invalid')?.focus();
+      return;
+    }
     const from = new Date(String(data.get("availableFrom") || ""));
     const until = new Date(String(data.get("availableUntil") || ""));
 
@@ -1123,6 +1163,7 @@ function fixTranslationKeys() {
   });
 
   async function initialize() {
+    $('publishForm').noValidate = true;
     applyLanguage();
     updateFoodFields();
 
