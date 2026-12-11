@@ -849,6 +849,128 @@ function cancelDeliveryForRequest(requestId) {
 }
 
 
+// Preserve existing listings when adding management fields.
+const listingColumns = db.prepare('PRAGMA table_info(listings)').all();
+if (!listingColumns.some(column => column.name === 'closed')) {
+  db.exec('ALTER TABLE listings ADD COLUMN closed INTEGER NOT NULL DEFAULT 0');
+}
+if (!listingColumns.some(column => column.name === 'revision')) {
+  db.exec('ALTER TABLE listings ADD COLUMN revision INTEGER NOT NULL DEFAULT 1');
+}
+
+function listingHasCommitments(listingId) {
+  return Boolean(db.prepare(`SELECT 1 FROM listing_requests
+    WHERE listing_id = ? AND status IN ('pending', 'accepted', 'completed')
+    LIMIT 1`).get(listingId));
+}
+
+function managedListing(row) {
+  return {
+    ...listingToPublic(row),
+    management: {
+      detailsLocked: listingHasCommitments(row.id),
+      minimumQuantity: db.prepare(`SELECT COALESCE(SUM(quantity), 0) AS total
+        FROM listing_requests WHERE listing_id = ?
+        AND status IN ('accepted', 'completed')`).get(row.id).total,
+    },
+  };
+}
+
+async function manageListing(req, res) {
+  if (req.method !== 'POST') throw new RequestError(405, 'METHOD_NOT_ALLOWED');
+  checkOrigin(req);
+  const user = currentUser(req);
+  if (!user) throw new RequestError(401, 'SIGN_IN_REQUIRED');
+  rateLimit(req, 'manage-listing');
+  const data = await readJson(req);
+  const id = positiveId(data.listingId);
+  const revision = positiveId(data.revision);
+
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const old = db.prepare('SELECT * FROM listings WHERE id = ?').get(id);
+    if (!old) throw new RequestError(404, 'LISTING_NOT_FOUND');
+    if (old.owner_id !== user.id) throw new RequestError(403, 'NOT_ALLOWED');
+    if (old.revision !== revision) throw new RequestError(409, 'LISTING_CHANGED');
+
+    if (data.action === 'close') {
+      db.prepare('UPDATE listings SET closed = 1, revision = revision + 1 WHERE id = ?').run(id);
+      // Accepted help and its delivery remain valid; pending responses end.
+      db.prepare(`UPDATE listing_requests SET status = 'declined', updated_at = ?
+        WHERE listing_id = ? AND status = 'pending'`).run(Date.now(), id);
+    } else if (data.action === 'reopen') {
+      if (Date.parse(old.available_until) <= Date.now()) {
+        throw new RequestError(409, 'LISTING_EXPIRED');
+      }
+      if (remainingForListing(old) < 1) {
+        throw new RequestError(409, 'NO_QUANTITY_AVAILABLE');
+      }
+      db.prepare('UPDATE listings SET closed = 0, revision = revision + 1 WHERE id = ?').run(id);
+    } else if (data.action === 'edit') {
+      const fields = {
+        kind: listingChoice(data, 'kind', ['offer', 'request']),
+        title: listingText(data, 'title', 5, 120),
+        description: listingText(data, 'description', 15, 2000),
+        category: listingChoice(data, 'category', ['food', 'essentials', 'volunteering', 'delivery']),
+        country: listingText(data, 'country', 1, 100),
+        city: listingText(data, 'city', 1, 100),
+        area: listingText(data, 'area', 0, 120),
+        unit: listingChoice(data, 'unit', ['meals', 'baskets', 'items', 'volunteers', 'deliveries']),
+        audience: listingChoice(data, 'audience', ['anyone', 'individual', 'charity']),
+        handoff: listingChoice(data, 'handoff', ['pickup', 'owner_delivery', 'volunteer_delivery', 'not_applicable']),
+      };
+      fields.food_details = fields.category === 'food'
+        ? listingText(data, 'foodDetails', 0, 1000) : '';
+      const from = new Date(listingText(data, 'availableFrom', 1, 40));
+      const until = new Date(listingText(data, 'availableUntil', 1, 40));
+      if (!Number.isFinite(from.getTime()) || !Number.isFinite(until.getTime()) ||
+          until <= from || until.getTime() <= Date.now()) {
+        throw new RequestError(400, 'INVALID_DATES');
+      }
+      fields.available_from = from.toISOString();
+      fields.available_until = until.toISOString();
+      const quantity = data.quantity;
+      if (!Number.isInteger(quantity) || quantity < 1 || quantity > 10000) {
+        throw new RequestError(400, 'INVALID_QUANTITY');
+      }
+      const committed = db.prepare(`SELECT COALESCE(SUM(quantity), 0) AS total
+        FROM listing_requests WHERE listing_id = ?
+        AND status IN ('accepted', 'completed')`).get(id).total;
+      if (quantity < committed) throw new RequestError(409, 'QUANTITY_BELOW_COMMITTED');
+
+      if (listingHasCommitments(id)) {
+        // Keep the agreement intact. The owner may raise the total quantity
+        // and extend availability, but must publish a new post for other changes.
+        for (const [key, value] of Object.entries(fields)) {
+          if (key !== 'available_until' && value !== old[key]) {
+            throw new RequestError(409, 'LISTING_DETAILS_LOCKED');
+          }
+        }
+        if (until.getTime() < Date.parse(old.available_until)) {
+          throw new RequestError(409, 'LISTING_DETAILS_LOCKED');
+        }
+      }
+
+      fields.quantity = quantity;
+      const columns = Object.keys(fields);
+      db.prepare(`UPDATE listings SET ${columns.map(key => `${key} = ?`).join(', ')},
+        revision = revision + 1 WHERE id = ?`).run(...Object.values(fields), id);
+    } else {
+      throw new RequestError(400, 'INVALID_ACTION');
+    }
+    db.exec('COMMIT');
+  } catch (error) {
+    db.exec('ROLLBACK');
+    throw error;
+  }
+
+  const updated = db.prepare(`SELECT listings.*, users.name AS owner_name
+    FROM listings JOIN users ON users.id = listings.owner_id
+    WHERE listings.id = ?`).get(id);
+  return reply(res, 200, { listing: managedListing(updated) });
+}
+
+
 function remainingForListing(listing) {
   const used = db.prepare(`
     SELECT COALESCE(SUM(quantity), 0) AS total
@@ -898,7 +1020,7 @@ function requestToPublic(row, viewerId) {
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     canReview:
-      viewerId === row.owner_id && row.status === 'pending',
+      viewerId === row.owner_id && row.status === 'pending' && !row.listing_closed,
     canCancel:
       viewerId === row.requester_id &&
       ['pending', 'accepted'].includes(row.status) && !deliveryHasStarted(delivery),
@@ -914,6 +1036,7 @@ const requestSelect = `
     l.kind AS listing_kind,
     l.unit AS listing_unit,
     l.handoff AS listing_handoff,
+    l.closed AS listing_closed,
     l.category AS listing_category,
     l.owner_id,
     owner.name AS owner_name,
@@ -1021,6 +1144,8 @@ async function listingRequestsApi(req, res, pathname) {
         throw new RequestError(404, 'LISTING_NOT_FOUND');
       }
 
+      if (listing.closed) throw new RequestError(409, 'LISTING_CLOSED');
+
       if (listing.owner_id === user.id) {
         throw new RequestError(400, 'OWN_LISTING');
       }
@@ -1093,6 +1218,8 @@ async function listingRequestsApi(req, res, pathname) {
             'SELECT * FROM listings WHERE id = ?'
           ).get(row.listing_id);
 
+          if (listing.closed) throw new RequestError(409, 'LISTING_CLOSED');
+
           if (Date.parse(listing.available_until) <= Date.now()) {
             throw new RequestError(409, 'LISTING_EXPIRED');
           }
@@ -1164,6 +1291,8 @@ async function listingRequestsApi(req, res, pathname) {
 }
 function listingToPublic(row) {
   return {
+    closed: Boolean(row.closed),
+    revision: row.revision,
     id: row.id,
     ownerId: row.owner_id,
     ownerName: row.owner_name,
@@ -1232,13 +1361,14 @@ async function communityApi(req, res, pathname) {
     `).all(user.id);
 
     return reply(res, 200, {
-      listings: rows.map(listingToPublic),
+      listings: rows.map(managedListing),
     });
   }
 
   if (req.method === 'GET') {
    const conditions = [
   'listings.available_until > ?',
+  'listings.closed = 0',
   `listings.quantity > (
     SELECT COALESCE(SUM(r.quantity), 0)
     FROM listing_requests r
@@ -1443,6 +1573,9 @@ const server = http.createServer(async (req, res) => {
 
   try {
     const pathname = new URL(req.url, 'http://localhost').pathname;
+    if (pathname === '/api/listings/manage') {
+      return await manageListing(req, res);
+    }
     if ([
       '/api/deliveries', '/api/deliveries/mine', '/api/auth/volunteering'
     ].includes(pathname)) {

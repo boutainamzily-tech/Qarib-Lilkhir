@@ -630,6 +630,13 @@ document.addEventListener("keydown", event => {
     DELIVERY_ALREADY_STARTED: 'أخذ الموصّل المساعدة بالفعل. لا يمكن إلغاء الطلب.',
   });
 
+  Object.assign(dictionary.en, {
+    editPost: 'Edit post', closePost: 'Close post', reopenPost: 'Reopen post', closed: 'Closed',
+  });
+  Object.assign(dictionary.ar, {
+    editPost: 'تعديل الإعلان', closePost: 'إغلاق الإعلان', reopenPost: 'إعادة فتح الإعلان', closed: 'مغلق',
+  });
+
   const dashboard = element("accountDashboard");
   if (!dashboard) return;
 
@@ -693,7 +700,9 @@ document.addEventListener("keydown", event => {
     const remaining = listing.remainingQuantity ?? listing.quantity;
     const expired = Date.parse(listing.availableUntil) <= Date.now();
 
-    if (expired) {
+    if (listing.closed) {
+      card.append(badge('closed', 'cancelled'));
+    } else if (expired) {
       card.append(badge("expired", "cancelled"));
     } else if (remaining === 0) {
       card.append(badge("full", "accepted"));
@@ -720,6 +729,22 @@ document.addEventListener("keydown", event => {
     );
 
     card.append(details);
+    const actions = create('div', undefined, 'dashboard-card-actions');
+    for (const action of ['edit', listing.closed ? 'reopen' : 'close']) {
+      const key = action === 'edit' ? 'editPost' : action === 'close' ? 'closePost' : 'reopenPost';
+      const button = create('button', text(key),
+        `dashboard-action ${action === 'close' ? 'danger' : ''}`);
+      button.type = 'button';
+      button.disabled = busy || checkingSession || state.acting;
+      button.addEventListener('click', () => {
+        if (busy || checkingSession) return;
+        document.dispatchEvent(new CustomEvent('qarib:manage-listing', {
+          detail: { action, listing },
+        }));
+      });
+      actions.append(button);
+    }
+    card.append(actions);
     return card;
   }
 
@@ -1458,4 +1483,198 @@ document.addEventListener("keydown", event => {
   new MutationObserver(render).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
   window.addEventListener('pageshow', () => { if (user && !busy) reload(); });
   sync(); render();
+})();
+
+// Owner-only listing management forms.
+(() => {
+  const labels = {
+    edit: ['Edit post', 'تعديل الإعلان'], close: ['Close post', 'إغلاق الإعلان'],
+    reopen: ['Reopen post', 'إعادة فتح الإعلان'], closed: ['Closed', 'مغلق'],
+    save: ['Save changes', 'حفظ التعديلات'], dismiss: ['Close window', 'إغلاق النافذة'],
+    saved: ['Changes saved.', 'تم حفظ التعديلات.'],
+    closedDone: ['The post is closed. Accepted help and deliveries remain valid.', 'تم إغلاق الإعلان. الطلبات المقبولة وتوصيلاتها ما زالت سارية.'],
+    reopenedDone: ['The post is open again.', 'تمت إعادة فتح الإعلان.'],
+    closeQuestion: ['Close this post? It will disappear from public browsing and pending responses will be declined. Accepted responses and deliveries will continue.', 'هل تريد إغلاق الإعلان؟ سيختفي من التصفح العام وتُرفض الردود المنتظرة. ستستمر الطلبات المقبولة والتوصيلات.'],
+    reopenQuestion: ['Reopen this post to new responses?', 'هل تريد إعادة فتح الإعلان لاستقبال ردود جديدة؟'],
+    locked: ['This post has pending, accepted or completed responses. To preserve the agreement, only the total quantity and end time can change; the end time can only be extended. Create a new post for other changes.', 'يرتبط هذا الإعلان بردود منتظرة أو مقبولة أو مكتملة. للحفاظ على الاتفاق، يمكن تعديل العدد الإجمالي وتمديد وقت النهاية فقط. للتغييرات الأخرى، انشر إعلانًا جديدًا.'],
+    privacy: ['Do not publish phone numbers or an exact home address.', 'لا تنشر أرقام الهواتف أو عنوان المنزل الدقيق.'],
+    timeHint: ['Dates use your device time zone. The total quantity includes accepted and completed responses.', 'الأوقات حسب توقيت جهازك. العدد الإجمالي يشمل الطلبات المقبولة والمكتملة.'],
+    kind: ['Post type', 'نوع الإعلان'], title: ['Title', 'العنوان'], description: ['Description', 'الوصف'],
+    category: ['Category', 'الفئة'], country: ['Country', 'الدولة'], city: ['City', 'المدينة'],
+    area: ['Public neighbourhood', 'الحي العام'], quantity: ['Total quantity', 'العدد الإجمالي'],
+    unit: ['Unit', 'الوحدة'], audience: ['Audience', 'الجمهور'], handoff: ['Collection or delivery', 'الاستلام أو التوصيل'],
+    availableFrom: ['Available from', 'متاح ابتداءً من'], availableUntil: ['Available until', 'متاح إلى'],
+    foodDetails: ['Ingredients, allergens and food instructions', 'المكونات ومسببات الحساسية وتعليمات الطعام'],
+    offer: ['Offer help', 'عرض مساعدة'], request: ['Request help', 'طلب مساعدة'],
+    food: ['Food and meals', 'الطعام والوجبات'], essentials: ['Essential supplies', 'المستلزمات الأساسية'],
+    volunteering: ['Volunteering', 'التطوع'], delivery: ['Delivery', 'التوصيل'],
+    meals: ['Meals', 'وجبات'], baskets: ['Baskets', 'سلال'], items: ['Items', 'قطع'],
+    volunteers: ['Volunteers', 'متطوعون'], deliveries: ['Deliveries', 'عمليات توصيل'],
+    anyone: ['Anyone', 'الجميع'], individual: ['Individuals', 'الأفراد'], charity: ['Charities', 'الجمعيات'],
+    pickup: ['Collect from a fixed location', 'الاستلام من مكان ثابت'],
+    owner_delivery: ['The provider can deliver', 'صاحب العرض يستطيع التوصيل'],
+    volunteer_delivery: ['A volunteer courier is needed', 'أحتاج إلى متطوع للتوصيل'],
+    not_applicable: ['Not applicable', 'لا ينطبق'],
+    failed: ['Could not save. Please try again.', 'تعذّر الحفظ. حاول مجددًا.'],
+    LISTING_CHANGED: ['This post has changed. Close this window, refresh your activity and try again.', 'تغيّر الإعلان. أغلق النافذة وحدّث النشاط، ثم حاول مجددًا.'],
+    LISTING_DETAILS_LOCKED: ['These details are protected because responses are linked to the post. Refresh your activity.', 'هذه المعلومات محمية لارتباط الإعلان بردود. حدّث النشاط.'],
+    QUANTITY_BELOW_COMMITTED: ['The total cannot be less than the quantity already accepted or completed.', 'لا يمكن أن يقل العدد الإجمالي عن العدد المقبول أو المكتمل.'],
+    NO_QUANTITY_AVAILABLE: ['Increase the total quantity before reopening this post.', 'زد العدد الإجمالي قبل إعادة فتح الإعلان.'],
+    LISTING_EXPIRED: ['Extend the end time before reopening this post.', 'مدّد وقت النهاية قبل إعادة فتح الإعلان.'],
+    INVALID_DATES: ['The end time must be after the start time and in the future.', 'يجب أن يكون وقت النهاية بعد البداية وفي المستقبل.'],
+    INVALID_LISTING: ['Check the fields and their required lengths.', 'تحقق من الحقول وأطوال النصوص المطلوبة.'],
+    INVALID_QUANTITY: ['Enter a whole number between 1 and 10000.', 'أدخل عددًا صحيحًا بين 1 و10000.'],
+    SIGN_IN_REQUIRED: ['Your session expired. Reload and sign in.', 'انتهت جلسة الدخول. حدّث الصفحة وسجّل الدخول.'],
+    NOT_ALLOWED: ['Only the post owner can change it.', 'يمكن لصاحب الإعلان فقط تعديله.'],
+    TOO_MANY_ATTEMPTS: ['Too many attempts. Wait before trying again.', 'محاولات كثيرة. انتظر قبل إعادة المحاولة.'],
+    API_NOT_FOUND: ['The server needs the listing management update.', 'خاصية إدارة الإعلانات غير متاحة في نسخة السيرفر الحالية.'],
+  };
+  const t = key => labels[key]?.[language === 'ar' ? 1 : 0] ||
+    translations[language][key] || labels.failed[language === 'ar' ? 1 : 0];
+  const make = (tag, value, cls) => {
+    const node = document.createElement(tag);
+    if (value !== undefined) node.textContent = value;
+    if (cls) node.className = cls;
+    return node;
+  };
+  function labelled(tag, key, cls) {
+    const node = make(tag, t(key), cls);
+    node.dataset.manageI18n = key;
+    return node;
+  }
+  function localInput(value) {
+    const date = new Date(value);
+    return new Date(date.getTime() - date.getTimezoneOffset() * 60000)
+      .toISOString().slice(0, 16);
+  }
+  let saving = false;
+  let notice = null;
+  let modalError = null;
+  const dialog = document.createElement('dialog');
+  dialog.setAttribute('aria-labelledby', 'managePostTitle');
+  Object.assign(dialog.style, { width: 'min(680px, 94vw)', maxHeight: '90dvh',
+    overflowY: 'auto', padding: '24px', border: '1px solid #dedfd4',
+    borderRadius: '18px', color: '#203c34', background: '#fffdf8' });
+  const close = labelled('button', 'dismiss', 'dashboard-action'); close.type = 'button';
+  const title = labelled('h2', 'edit'); title.id = 'managePostTitle';
+  const body = make('div'); const errorBox = make('p', '', 'message');
+  errorBox.setAttribute('role', 'status');
+  dialog.append(close, title, body, errorBox); document.body.append(dialog);
+  const status = make('p', '', 'message'); status.setAttribute('role', 'status');
+  element('accountDashboard').prepend(status);
+  close.addEventListener('click', () => { if (!saving) dialog.close(); });
+  dialog.addEventListener('cancel', event => { if (saving) event.preventDefault(); });
+
+  function renderLabels() {
+    document.querySelectorAll('[data-manage-i18n]').forEach(node => {
+      node.textContent = t(node.dataset.manageI18n);
+    });
+    status.textContent = notice ? t(notice.key) : '';
+    status.dataset.kind = notice?.kind || '';
+    errorBox.textContent = modalError ? t(modalError) : '';
+    errorBox.dataset.kind = modalError ? 'error' : '';
+  }
+
+  async function submit(action, listing, payload = {}) {
+    if (busy || checkingSession || saving || !user) return;
+    const ownerId = user.id;
+    saving = true; busy = true; modalError = null; notice = null;
+    renderControls(); renderLabels();
+    dialog.querySelectorAll('input, textarea, select, button').forEach(n => { n.disabled = true; });
+    try {
+      await api('/api/listings/manage', {
+        ...payload, action, listingId: listing.id, revision: listing.revision,
+      });
+      if (ownerId !== user?.id) return;
+      notice = { key: action === 'close' ? 'closedDone' : action === 'reopen' ? 'reopenedDone' : 'saved', kind: 'success' };
+      if (dialog.open) dialog.close();
+    } catch (error) {
+      if (ownerId !== user?.id) return;
+      const key = labels[error.message] || translations[language][error.message] ? error.message : 'failed';
+      if (dialog.open) modalError = key;
+      else notice = { key, kind: 'error' };
+    } finally {
+      saving = false; busy = false; renderControls();
+      dialog.querySelectorAll('input, textarea, select, button').forEach(n => { n.disabled = false; });
+      body.querySelectorAll('[data-fixed]').forEach(n => { n.disabled = true; });
+      renderLabels();
+      if (ownerId === user?.id) document.dispatchEvent(new Event('qarib:refresh-activity'));
+    }
+  }
+
+  function edit(listing) {
+    if (busy || checkingSession || !user) return;
+    body.replaceChildren(); modalError = null;
+    const locked = Boolean(listing.management?.detailsLocked);
+    if (locked) body.append(labelled('p', 'locked', 'field-help'));
+    body.append(labelled('p', 'privacy', 'field-help'));
+    const form = make('form'); body.append(form);
+    const inputs = {};
+    function field(key, type = 'text', min = 0, max = 100, choices = null) {
+      const label = make('label');
+      Object.assign(label.style, { display: 'block', fontWeight: '700', marginBlock: '14px 6px' });
+      label.append(labelled('span', key));
+      const input = document.createElement(choices ? 'select' : type === 'textarea' ? 'textarea' : 'input');
+      if (!choices && type !== 'textarea') input.type = type;
+      input.name = key; input.required = min > 0;
+      if (choices) for (const value of choices) {
+        const option = labelled('option', value); option.value = value; input.append(option);
+      }
+      if (type === 'number') { input.min = String(Math.max(1, listing.management?.minimumQuantity || 1)); input.max = '10000'; input.step = '1'; }
+      else if (!choices && type !== 'datetime-local') { input.minLength = min; input.maxLength = max; }
+      if (type === 'textarea') input.rows = 3;
+      input.value = type === 'datetime-local' ? localInput(listing[key]) : String(listing[key] ?? '');
+      if (locked && !['quantity', 'availableUntil'].includes(key)) {
+        input.disabled = true; input.dataset.fixed = 'true';
+      }
+      Object.assign(input.style, { display: 'block', width: '100%', padding: '11px',
+        border: '1px solid #cbd1c6', borderRadius: '8px', font: 'inherit', color: '#203c34', background: 'white' });
+      label.append(input); form.append(label); inputs[key] = input; return label;
+    }
+    field('kind', 'text', 1, 100, ['offer', 'request']);
+    field('title', 'text', 5, 120); field('description', 'textarea', 15, 2000);
+    field('category', 'text', 1, 100, ['food', 'essentials', 'volunteering', 'delivery']);
+    field('country', 'text', 1, 100); field('city', 'text', 1, 100); field('area', 'text', 0, 120);
+    field('quantity', 'number', 1); field('unit', 'text', 1, 100, ['meals', 'baskets', 'items', 'volunteers', 'deliveries']);
+    field('audience', 'text', 1, 100, ['anyone', 'individual', 'charity']);
+    field('handoff', 'text', 1, 100, ['pickup', 'owner_delivery', 'volunteer_delivery', 'not_applicable']);
+    field('availableFrom', 'datetime-local', 1); field('availableUntil', 'datetime-local', 1);
+    const food = field('foodDetails', 'textarea', 0, 1000);
+    const foodVisibility = () => { food.hidden = inputs.category.value !== 'food'; };
+    inputs.category.addEventListener('change', foodVisibility); foodVisibility();
+    form.append(labelled('p', 'timeHint', 'field-help'));
+    const save = labelled('button', 'save', 'dashboard-action primary'); save.type = 'submit'; form.append(save);
+    form.addEventListener('submit', async event => {
+      event.preventDefault(); if (busy || !form.reportValidity()) return;
+      const payload = Object.fromEntries(Object.entries(inputs).map(([key, input]) => [key, input.value.trim()]));
+      payload.quantity = Number(payload.quantity);
+      for (const key of ['availableFrom', 'availableUntil']) {
+        // Keep seconds intact when an unchanged date is displayed to the minute.
+        payload[key] = inputs[key].value === localInput(listing[key])
+          ? listing[key] : new Date(inputs[key].value).toISOString();
+      }
+      if (new Date(payload.availableUntil) <= new Date(payload.availableFrom) ||
+          Date.parse(payload.availableUntil) <= Date.now()) {
+        modalError = 'INVALID_DATES'; renderLabels(); return;
+      }
+      if (payload.category !== 'food') payload.foodDetails = '';
+      await submit('edit', listing, payload);
+    });
+    renderLabels(); if (!dialog.open) dialog.showModal();
+  }
+
+  document.addEventListener('qarib:manage-listing', event => {
+    if (busy || checkingSession || !user) return;
+    const { action, listing } = event.detail;
+    if (listing.ownerId !== user.id) return;
+    if (action === 'edit') edit(listing);
+    else if (['close', 'reopen'].includes(action) && window.confirm(t(action === 'close' ? 'closeQuestion' : 'reopenQuestion'))) {
+      submit(action, listing);
+    }
+  });
+  new MutationObserver(renderLabels).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
+  new MutationObserver(() => {
+    if (!user) { if (dialog.open) dialog.close(); body.replaceChildren(); notice = null; modalError = null; renderLabels(); }
+  }).observe(element('accountArea'), { attributes: true, attributeFilter: ['hidden'] });
+  renderLabels();
 })();
