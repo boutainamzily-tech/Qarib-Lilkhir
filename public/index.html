@@ -271,7 +271,98 @@
     font-size: 12px;
   }
 }
+
+    #how { scroll-margin-top: 24px; }
+    .four-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .four-grid .card { padding: 23px; }
+    .role-icon { display: grid; place-items: center; width: 42px; height: 42px;
+      background: #e7eee2; color: var(--green); border-radius: 12px; font-size: 24px; }
+    .role-card { display: flex; flex-direction: column; align-items: start; }
+    .role-card a { margin-top: 20px; font-weight: 750; font-size: 14px; text-underline-offset: 5px; }
+    .live-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; }
+    .live-heading .section-head { margin-bottom: 12px; }
+    .home-listing { display: flex; flex-direction: column; gap: 14px; padding: 24px; min-width: 0; overflow-wrap: anywhere; }
+    .home-listing h3 { margin: 0; font-size: 20px; }
+    .home-listing p { margin: 0; color: var(--muted); }
+    .home-listing .button { margin-top: auto; }
+    .home-listing .excerpt { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+    .home-badges { display: flex; flex-wrap: wrap; gap: 7px; }
+    .home-badge { background: #e9f0e5; color: var(--green); border-radius: 20px; padding: 4px 10px; font-size: 12px; font-weight: 750; }
+    #homeListingsStatus { color: var(--muted); }
+    .trust-panel { display: grid; grid-template-columns: 1fr 1fr; gap: 45px; align-items: start; }
+    .trust-panel h2 { font-size: clamp(27px, 3vw, 38px); line-height: 1.3; }
+    .trust-panel > div > p { color: var(--muted); margin-bottom: 24px; }
+    .faq-list details { border-bottom: 1px solid var(--line); padding: 19px 0; }
+    .faq-list summary { cursor: pointer; font-weight: 750; }
+    .faq-list p { color: var(--muted); margin-bottom: 0; }
+    @media(max-width: 1000px) { .four-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } nav { gap: 14px; } }
+    @media(max-width: 800px) {
+      nav a { display: inline-block; }
+      .header-inner { flex-wrap: wrap; padding-block: 16px; }
+      .header-inner nav { flex-wrap: wrap; gap: 14px; }
+      .trust-panel { grid-template-columns: 1fr; gap: 20px; }
+    }
+    @media(max-width: 520px) {
+      .header-inner nav { width: 100%; justify-content: space-between; gap: 8px; }
+      .header-inner nav > a { font-size: 12px; }
+      .four-grid { grid-template-columns: 1fr; }
+      .hero { padding-block: 30px; gap: 28px; }
+      .actions > a { flex: 1 1 180px; }
+      section.content { padding-block: 35px; }
+      .preview { box-shadow: none; }
+    }
   </style>
+<style>
+.notification-center{position:relative}
+.notification-bell{position:relative;display:grid;place-items:center;width:44px;height:44px;border:1px solid var(--line,#dedfd4);border-radius:50%;background:white;color:#174d40;cursor:pointer}
+.notification-badge{position:absolute;top:-5px;inset-inline-end:-6px;min-width:21px;padding:0 4px;border-radius:20px;background:#a33b2c;color:white;font:700 12px/21px system-ui}
+.notification-panel{position:absolute;top:calc(100% + 12px);inset-inline-end:0;width:min(370px,calc(100vw - 32px));max-height:70vh;overflow:auto;z-index:50;background:#fffdf8;border:1px solid #dedfd4;border-radius:16px;box-shadow:0 15px 40px #10392f26;color:#203c34;text-align:start}
+.notification-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:15px;border-bottom:1px solid #dedfd4;flex-wrap:wrap}
+.notification-toolbar h2{font-size:18px;margin:0}
+.notification-toolbar button,.notification-more{border:0;background:transparent;color:#174d40;text-decoration:underline;cursor:pointer;font:inherit;font-size:13px;padding:7px}
+.notification-list{list-style:none;margin:0;padding:0}
+.notification-item{display:block;width:100%;text-align:start;border:0;border-bottom:1px solid #dedfd4;background:transparent;color:inherit;padding:14px 16px;font:inherit;cursor:pointer;overflow-wrap:anywhere}
+.notification-item[data-unread="true"]{background:#edf4ed;border-inline-start:4px solid #174d40}
+.notification-item:hover{background:#e4eee5}
+.notification-item strong,.notification-item time{display:block}
+.notification-item time{font-size:12px;color:#62736a;margin-top:5px}
+.notification-status{padding:12px 16px;margin:0;font-size:14px}
+.notification-more{display:block;margin:8px auto}
+@media(max-width:480px){.notification-panel{position:fixed;top:90px;inset-inline:16px;width:auto;max-height:70vh}}
+</style>
+<style>
+.feed-page{padding-block:45px 70px}.feed-heading{display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap}.feed-tabs{display:flex;gap:10px;flex-wrap:wrap;margin-block:22px}.feed-tabs button{border:1px solid #dedfd4;border-radius:30px;background:white;color:#174d40;padding:10px 18px;font:inherit;cursor:pointer}.feed-tabs button[aria-pressed="true"]{background:#174d40;color:white}.feed-search{display:flex;gap:10px;flex-wrap:wrap;margin-block:20px}.feed-search input{flex:1;min-width:140px;border:1px solid #dedfd4;border-radius:10px;padding:12px;font:inherit}.feed-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px}.feed-grid .card{display:flex;flex-direction:column;min-width:0;overflow-wrap:anywhere}.feed-grid .excerpt{white-space:pre-wrap}.feed-grid .button{margin-top:auto}.feed-status{font-size:13px;border-radius:20px;padding:5px 10px;background:#edf4ed;color:#174d40}.feed-status.ended{background:#efebe5;color:#695c4e}.feed-time{font-size:13px;color:#62736a}.feed-new{background:#f8e8b5;color:#755017;border-radius:20px;padding:4px 9px;font-size:12px}.feed-grid h2{font-size:23px}.feed-more{margin:28px auto;display:block}.copyright{display:block;margin-top:10px}.feed-search label{display:flex;flex:1;flex-direction:column;font-size:13px;font-weight:700;gap:5px}.feed-search .button{align-self:end}@media(max-width:900px){.feed-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:600px){.feed-grid{grid-template-columns:1fr}.feed-search{flex-direction:column}.feed-search label{width:100%}}
+</style>
+
+<style>
+@media(max-width:600px){
+ .header-inner{display:flex;flex-direction:column;align-items:stretch;gap:12px;padding-block:14px;min-height:0}
+ .header-inner>.brand{align-self:flex-start;font-size:25px;line-height:1.3}
+ .header-inner nav{display:grid;width:100%;grid-template-columns:minmax(0,1fr) 44px auto;gap:10px 12px;align-items:center}
+ #homeAccount{grid-column:1;grid-row:1;min-width:0;justify-self:start}
+ #notificationCenter{grid-column:2;grid-row:1}
+ .header-inner nav>.language{grid-column:3;grid-row:1;padding:8px 12px;min-height:44px;font-size:13px;white-space:nowrap}
+ .header-inner nav>a{grid-row:2;min-height:40px;display:flex;align-items:center;justify-content:center;font-size:13px;padding:4px 8px;border-radius:8px;background:#edf1e8}
+ .header-inner nav>a[href*="how"]{grid-column:1}
+ .header-inner nav>a[href*="view=feed"]{grid-column:2 / 4}
+ #homeProfile summary{min-height:44px;padding:4px 8px;gap:6px}
+ #homeSignIn{display:inline-block;white-space:normal;font-size:12px;line-height:1.4}
+ .notification-panel{top:150px;max-height:calc(100dvh - 170px)}
+ .hero{padding-block:36px;gap:30px}
+ .feed-grid .card{padding:20px}
+ .feed-grid h2{margin-block:16px 8px}
+ .feed-grid p{margin-block:8px}
+}
+</style>
+<style>
+@media(max-width:600px){
+ #homeAccount .home-profile-dropdown{
+   inset-inline-start:0;inset-inline-end:auto;
+   width:min(260px,90vw);max-height:60dvh;overflow-y:auto;
+   z-index:60;
+ }
+}
+</style>
 </head>
 
 <body>
@@ -282,6 +373,19 @@
         <span data-i18n="brand">Qarib</span>
       </a>
       <nav aria-label="Main navigation">
+    <div id="notificationCenter" class="notification-center" hidden>
+      <button id="notificationBell" class="notification-bell" type="button" aria-label="Notifications" aria-expanded="false" aria-controls="notificationPanel">
+        <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>
+        <span id="notificationBadge" class="notification-badge" hidden></span>
+      </button>
+      <section id="notificationPanel" class="notification-panel" aria-labelledby="notificationTitle" hidden>
+        <div class="notification-toolbar"><h2 id="notificationTitle">Notifications</h2><button id="notificationReadAll" type="button">Mark all as read</button></div>
+        <p id="notificationStatus" class="notification-status" role="status" aria-live="polite"></p>
+        <ul id="notificationList" class="notification-list"></ul>
+        <button id="notificationMore" class="notification-more" type="button" hidden>Load more</button>
+      </section>
+    </div>
+
         <div id="homeAccount">
   <a href="/auth.html" id="homeSignIn">Sign in / Create account</a>
 
@@ -300,7 +404,7 @@
   </details>
 </div>
         <a href="#how" data-i18n="navHow">How it works</a>
-        <a href="/community.html" data-i18n="navCommunity">Our community</a>
+        <a href="/?view=feed" data-i18n="navCommunity">Our community</a>
         <button class="language" id="languageButton" type="button">العربية</button>
       </nav>
     </div>
@@ -319,10 +423,10 @@
           volunteer your time, or find support nearby. In Ramadan and beyond.
         </p>
         <div class="actions">
-          <a class="button primary" href="#explore" data-i18n="helpButton">
+          <a class="button primary" href="/?view=feed&amp;kind=request" data-i18n="helpButton">
             Find a way to help
           </a>
-          <a class="button secondary" href="#explore" data-i18n="supportButton">
+          <a class="button secondary" href="/community.html?compose=request" data-i18n="supportButton">
             I need support
           </a>
         </div>
@@ -354,53 +458,89 @@
       </aside>
     </div>
 
-    <section class="content" id="how">
+
+    <section class="content" id="how" tabindex="-1" aria-labelledby="howHeading">
       <div class="shell">
         <div class="section-head">
-          <div class="eyebrow" data-i18n="howLabel">A clear path from care to action</div>
-          <h2 data-i18n="howHeading">Help that reaches its destination.</h2>
+          <div class="eyebrow" data-i18n="howLabel"></div>
+          <h2 id="howHeading" data-i18n="howHeading"></h2>
+          <p data-i18n="howIntro"></p>
         </div>
-        <div class="grid">
-          <article class="card">
-            <span class="number">01</span>
-            <h3 data-i18n="stepOneTitle">Share a need or an offer</h3>
-            <p data-i18n="stepOneText">Explain what is needed, where, and when someone can help.</p>
-          </article>
-          <article class="card">
-            <span class="number">02</span>
-            <h3 data-i18n="stepTwoTitle">Find the right connection</h3>
-            <p data-i18n="stepTwoText">Choose opportunities that fit your location, time and ability.</p>
-          </article>
-          <article class="card">
-            <span class="number">03</span>
-            <h3 data-i18n="stepThreeTitle">Follow through together</h3>
-            <p data-i18n="stepThreeText">Coordinate the help and confirm when it has been received.</p>
-          </article>
+        <div class="grid four-grid">
+          <article class="card"><span class="number">01</span>
+            <h3 data-i18n="step1Title"></h3><p data-i18n="step1Text"></p></article>
+          <article class="card"><span class="number">02</span>
+            <h3 data-i18n="step2Title"></h3><p data-i18n="step2Text"></p></article>
+          <article class="card"><span class="number">03</span>
+            <h3 data-i18n="step3Title"></h3><p data-i18n="step3Text"></p></article>
+          <article class="card"><span class="number">04</span>
+            <h3 data-i18n="step4Title"></h3><p data-i18n="step4Text"></p></article>
+
+        </div>
+        <div class="actions"><a class="button primary" href="/community.html?compose=offer" data-i18n="offerButton"></a>
+          <a class="button secondary" href="/?view=feed&amp;kind=request" data-i18n="browseNeeds"></a></div>
+      </div>
+    </section>
+
+    <section class="content" id="explore" aria-labelledby="latestHeading">
+      <div class="shell">
+        <div class="live-heading">
+          <div class="section-head"><div class="eyebrow" data-i18n="latestLabel"></div>
+            <h2 id="latestHeading" data-i18n="latestHeading"></h2><p data-i18n="latestIntro"></p></div>
+          <a class="button secondary" href="/?view=feed" data-i18n="browseAll"></a>
+        </div>
+        <p id="homeListingsStatus" role="status" aria-live="polite"></p>
+        <div id="homeListings" class="grid home-listings" aria-busy="true"></div>
+        <button id="retryHomeListings" class="button secondary" type="button" data-i18n="retry" hidden></button>
+      </div>
+    </section>
+
+    <section class="content" id="community" aria-labelledby="communityHeading">
+      <div class="shell">
+        <div class="section-head"><h2 id="communityHeading" data-i18n="communityHeading"></h2>
+          <p data-i18n="communityText"></p></div>
+        <div class="grid four-grid">
+          <article class="card role-card"><span class="role-icon" aria-hidden="true">♡</span>
+            <h3 data-i18n="role1Title"></h3><p data-i18n="role1Text"></p>
+            <a href="/?view=feed" data-i18n="role1Action"></a></article>
+          <article class="card role-card"><span class="role-icon" aria-hidden="true">◇</span>
+            <h3 data-i18n="role2Title"></h3><p data-i18n="role2Text"></p>
+            <a href="/auth.html" data-i18n="role2Action"></a></article>
+          <article class="card role-card"><span class="role-icon" aria-hidden="true">♧</span>
+            <h3 data-i18n="role3Title"></h3><p data-i18n="role3Text"></p>
+            <a href="/community.html?compose=offer" data-i18n="role3Action"></a></article>
+          <article class="card role-card"><span class="role-icon" aria-hidden="true">↗</span>
+            <h3 data-i18n="role4Title"></h3><p data-i18n="role4Text"></p>
+            <a href="/auth.html#deliveryDashboard" data-i18n="role4Action"></a></article>
+
         </div>
       </div>
     </section>
 
-    <section class="content" id="community">
-      <div class="shell">
-        <div class="section-head">
-          <h2 data-i18n="communityHeading">Everyone has something to give.</h2>
-          <p data-i18n="communityText">
-            A community for individuals, charities, restaurants and volunteer couriers.
-          </p>
-        </div>
-        <div class="development" id="explore" tabindex="-1">
-          <h2 data-i18n="developmentTitle">We are building Qarib.</h2>
-          <p data-i18n="developmentText">
-            This is an early development preview. Accounts, listings and reservations
-            are not available yet. The examples above are not real offers.
-          </p>
+    <section class="content" aria-labelledby="trustHeading">
+      <div class="shell trust-panel"><div><div class="eyebrow" data-i18n="trustLabel"></div>
+        <h2 id="trustHeading" data-i18n="trustHeading"></h2><p data-i18n="trustText"></p>
+        <a class="button primary" href="/auth.html" data-i18n="accountButton"></a></div>
+        <div class="faq-list">
+          <details><summary data-i18n="faq1Q"></summary><p data-i18n="faq1A"></p></details>
+          <details><summary data-i18n="faq2Q"></summary><p data-i18n="faq2A"></p></details>
+          <details><summary data-i18n="faq3Q"></summary><p data-i18n="faq3A"></p></details>
+          <details><summary data-i18n="faq4Q"></summary><p data-i18n="faq4A"></p></details>
+
         </div>
       </div>
     </section>
   </main>
 
+<section id="feedPage" class="shell feed-page" hidden>
+<div class="feed-heading"><div><p id="feedEyebrow"></p><h1 id="feedTitle"></h1><p id="feedIntro"></p></div><a id="feedPublish" class="button primary" href="/community.html?compose=offer"></a></div>
+<div class="feed-tabs" id="feedTabs"><button type="button" data-mode="all" aria-pressed="true"></button><button type="button" data-mode="new" aria-pressed="false"></button><button type="button" data-mode="open" aria-pressed="false"></button><button type="button" data-mode="ended" aria-pressed="false"></button></div>
+<details><summary id="feedSearchLabel"></summary><form id="feedSearch" class="feed-search"><label><span id="feedSearchText"></span><input name="search" maxlength="100"></label><label><span id="feedCityLabel"></span><input name="city" maxlength="100"></label><label><span id="feedCountryLabel"></span><input name="country" maxlength="100"></label><button id="feedSearchButton" class="button secondary" type="submit"></button></form></details>
+<p id="feedStatus" role="status" aria-live="polite"></p><div id="feedGrid" class="feed-grid"></div><button id="feedMore" class="button secondary feed-more" type="button" hidden></button>
+</section>
   <footer class="shell">
     <span data-i18n="footer">Qarib — Good within reach. In Ramadan and throughout the year.</span>
+    <span id="copyright" class="copyright"></span>
   </footer>
 
   <script>
@@ -474,6 +614,133 @@
         footer: "قريب للخير — في رمضان وطوال العام."
       }
     };
+
+    Object.assign(translations.en, {
+  "intro": "Connect people, charities and restaurants with local help. Share meals and essentials, respond to a need, or volunteer to deliver — during Ramadan and throughout the year.",
+  "heroNote": "Browse without an account. Sign in to publish, respond and arrange help.",
+  "exampleTwoTitle": "Share meals for local collection",
+  "exampleTwoText": "A restaurant can post available meals, a collection window and food instructions.",
+  "howIntro": "From the first post to confirmed receipt, each person follows their part from My account.",
+  "step1Title": "Publish or find help",
+  "step1Text": "Describe an offer or a need, with its quantity, location and availability.",
+  "step2Title": "Send and approve a response",
+  "step2Text": "Respond to a post. Its owner reviews the response and reserves the quantity when accepting.",
+  "step3Title": "Arrange collection or delivery",
+  "step3Text": "For eligible posts, the two parties add delivery details and the owner approves a volunteer courier.",
+  "step4Title": "Confirm receipt",
+  "step4Text": "The courier records collection and arrival. The recipient confirms receipt to complete the help.",
+  "offerButton": "Share what I can give",
+  "browseNeeds": "Browse requests for help",
+  "latestLabel": "FROM THE COMMUNITY",
+  "latestHeading": "Help available to connect with.",
+  "latestIntro": "Recent offers and requests with remaining availability. These posts are submitted by users.",
+  "browseAll": "Browse all posts",
+  "loadingPosts": "Loading recent posts…",
+  "emptyPosts": "No available posts yet. You can publish the first offer or request.",
+  "failedPosts": "Recent posts could not be loaded. Try again.",
+  "retry": "Try again",
+  "viewPost": "Find this post",
+  "offer": "Offer",
+  "request": "Request for help",
+  "remaining": "Available",
+  "until": "Available until",
+  "food": "Food and meals",
+  "essentials": "Essential supplies",
+  "volunteering": "Volunteering",
+  "delivery": "Delivery",
+  "meals": "meals",
+  "baskets": "baskets",
+  "items": "items",
+  "volunteers": "volunteers",
+  "deliveries": "deliveries",
+  "role1Title": "Individuals",
+  "role1Text": "Offer goods, request support or respond to a need near you.",
+  "role1Action": "Explore local help →",
+  "role2Title": "Charities",
+  "role2Text": "Publish needs and offers, review responses and coordinate accepted help from your account.",
+  "role2Action": "Open my account →",
+  "role3Title": "Restaurants",
+  "role3Text": "Share meals with a quantity, collection time and information about ingredients and allergens.",
+  "role3Action": "Offer meals →",
+  "role4Title": "Volunteer couriers",
+  "role4Text": "Enable deliveries in your account, browse local tasks and offer to deliver.",
+  "role4Action": "Volunteer to deliver →",
+  "trustLabel": "CLEAR ROLES. SHARED CARE.",
+  "trustHeading": "Know what happens next.",
+  "trustText": "Manage your posts, incoming responses and deliveries in one account. Exact delivery addresses are restricted to the two parties and the approved courier.",
+  "accountButton": "Go to my account",
+  "faq1Q": "Is Qarib only for Ramadan?",
+  "faq1A": "No. You can offer and request help throughout the year.",
+  "faq2Q": "Can I browse before signing in?",
+  "faq2A": "Yes. An account is required to publish, respond or volunteer for delivery.",
+  "faq3Q": "Are organization accounts verified?",
+  "faq3A": "Selecting Charity or Restaurant is self-declared. It does not mean the organization has been verified.",
+  "faq4Q": "Does Qarib collect money?",
+  "faq4A": "This version coordinates practical help and volunteering. It does not process monetary donations."
+});
+    Object.assign(translations.ar, {
+  "intro": "نربط الأفراد والجمعيات والمطاعم بالمساعدة القريبة. شارك وجبات ومستلزمات، أو استجب لطلب، أو تطوع بالتوصيل، في رمضان وطوال العام.",
+  "heroNote": "تصفّح دون حساب. سجّل الدخول للنشر وإرسال الطلبات وتنظيم المساعدة.",
+  "exampleTwoTitle": "وجبات للمشاركة والاستلام محليًا",
+  "exampleTwoText": "يمكن لمطعم نشر الوجبات المتاحة ووقت الاستلام وتعليمات الطعام.",
+  "howIntro": "من الإعلان الأول حتى تأكيد الاستلام، يتابع كل طرف دوره من «حسابي».",
+  "step1Title": "انشر أو ابحث عن مساعدة",
+  "step1Text": "وضّح العرض أو الحاجة، والعدد والموقع ووقت التوفّر.",
+  "step2Title": "أرسل الرد وانتظر الموافقة",
+  "step2Text": "استجب للإعلان. يراجع صاحبه الرد ويُحجز العدد عند القبول.",
+  "step3Title": "نظّم الاستلام أو التوصيل",
+  "step3Text": "للإعلانات المناسبة، يدخل الطرفان معلومات التوصيل ويوافق صاحب الإعلان على متطوع.",
+  "step4Title": "أكّد وصول المساعدة",
+  "step4Text": "يسجّل الموصّل أخذ المساعدة والوصول. يؤكد المستفيد الاستلام لإتمام العملية.",
+  "offerButton": "أشارك ما أستطيع تقديمه",
+  "browseNeeds": "تصفّح طلبات المساعدة",
+  "latestLabel": "من المجتمع",
+  "latestHeading": "مساعدات تنتظر التواصل.",
+  "latestIntro": "أحدث العروض والطلبات التي ما زال فيها عدد متاح. ينشر هذه الإعلانات مستخدمو الموقع.",
+  "browseAll": "تصفّح جميع الإعلانات",
+  "loadingPosts": "جارٍ تحميل أحدث الإعلانات…",
+  "emptyPosts": "لا توجد إعلانات متاحة بعد. يمكنك نشر أول عرض أو طلب.",
+  "failedPosts": "تعذّر تحميل أحدث الإعلانات. حاول مجددًا.",
+  "retry": "إعادة المحاولة",
+  "viewPost": "اعثر على هذا الإعلان",
+  "offer": "عرض مساعدة",
+  "request": "طلب مساعدة",
+  "remaining": "المتاح",
+  "until": "متاح إلى",
+  "food": "الطعام والوجبات",
+  "essentials": "المستلزمات الأساسية",
+  "volunteering": "التطوع",
+  "delivery": "التوصيل",
+  "meals": "وجبات",
+  "baskets": "سلال",
+  "items": "قطع",
+  "volunteers": "متطوعون",
+  "deliveries": "عمليات توصيل",
+  "role1Title": "الأفراد",
+  "role1Text": "اعرض مستلزمات، أو اطلب الدعم، أو استجب لحاجة قريبة منك.",
+  "role1Action": "اكتشف المساعدة القريبة ←",
+  "role2Title": "الجمعيات",
+  "role2Text": "انشر الاحتياجات والعروض، وراجع الردود ونظّم المساعدات المقبولة من الحساب.",
+  "role2Action": "افتح حسابي ←",
+  "role3Title": "المطاعم",
+  "role3Text": "شارك وجبات مع تحديد العدد ووقت الاستلام والمكونات ومسببات الحساسية.",
+  "role3Action": "أعرض وجبات ←",
+  "role4Title": "المتطوعون بالتوصيل",
+  "role4Text": "فعّل التوصيل من حسابك، وتصفّح المهام المحلية واعرض التكفل بإحداها.",
+  "role4Action": "أتطوع بالتوصيل ←",
+  "trustLabel": "أدوار واضحة ومساعدة مشتركة",
+  "trustHeading": "اعرف الخطوة القادمة.",
+  "trustText": "أدر إعلاناتك والردود الواردة والتوصيلات من حساب واحد. تقتصر العناوين الدقيقة للتوصيل على الطرفين والموصّل الموافق عليه.",
+  "accountButton": "الانتقال إلى حسابي",
+  "faq1Q": "هل قريب للخير خاص برمضان؟",
+  "faq1A": "لا. يمكنك تقديم المساعدة وطلبها طوال العام.",
+  "faq2Q": "هل أستطيع التصفح قبل تسجيل الدخول؟",
+  "faq2A": "نعم. تحتاج حسابًا للنشر وإرسال الردود أو التطوع بالتوصيل.",
+  "faq3Q": "هل حسابات الجمعيات والمطاعم موثقة؟",
+  "faq3A": "اختيار نوع الحساب يصرّح به المستخدم، ولا يعني أن المؤسسة خضعت للتحقق.",
+  "faq4Q": "هل يجمع الموقع تبرعات مالية؟",
+  "faq4A": "هذه النسخة تنظم المساعدات العينية والتطوع، ولا تعالج التبرعات المالية."
+});
 
     let language = "en";
 
@@ -616,6 +883,166 @@
   window.addEventListener("pageshow", loadAccount);
 })();
 </script>
+
+<script>
+(() => {
+  const get = id => document.getElementById(id);
+  const t = key => translations[document.documentElement.lang === 'ar' ? 'ar' : 'en'][key] || key;
+  let posts = []; let loading = true; let failed = false;
+  function node(tag, value, cls) {
+    const n = document.createElement(tag); if(value !== undefined) n.textContent = value;
+    if(cls) n.className = cls; return n;
+  }
+  function render() {
+    get('homeListings').setAttribute('aria-busy', String(loading));
+    get('retryHomeListings').hidden = !failed;
+    get('retryHomeListings').disabled = loading;
+    get('homeListingsStatus').textContent = loading ? t('loadingPosts') : failed ? t('failedPosts') : posts.length ? '' : t('emptyPosts');
+    get('homeListings').replaceChildren(...posts.map(post => {
+      const card = node('article', undefined, 'card home-listing');
+      const badges = node('div', undefined, 'home-badges');
+      badges.append(node('span', t(post.kind), 'home-badge'), node('span', t(post.category), 'home-badge'));
+      card.append(badges, node('h3', post.title), node('p', post.description, 'excerpt'),
+        node('p', [post.city,post.country].filter(Boolean).join(' · ')),
+        node('p', t('remaining') + ': ' + post.remainingQuantity + ' ' + t(post.unit)));
+      const link = node('a', t('viewPost'), 'button secondary');
+      link.href = '/community.html?' + new URLSearchParams({ search: post.title });
+      card.append(link); return card;
+    }));
+  }
+  async function load() {
+    loading = true; failed = false; render();
+    try {
+      const response = await fetch('/api/listings', { cache:'no-store', credentials:'same-origin' });
+      if(!response.ok) throw new Error();
+      const result = await response.json();
+      if(!Array.isArray(result.listings)) throw new Error();
+      posts = result.listings.filter(p => !p.closed && p.remainingQuantity > 0 && Date.parse(p.availableUntil) > Date.now()).slice(0,6);
+    } catch { failed = true; posts = []; }
+    finally { loading = false; render(); }
+  }
+  get('retryHomeListings').addEventListener('click', load);
+  new MutationObserver(render).observe(document.documentElement, { attributes:true, attributeFilter:['lang'] });
+  document.querySelector('a[href="#how"]').addEventListener('click', () => {
+    document.querySelectorAll('#how .card').forEach(card => card.style.borderColor = '#a16b25');
+    get('how').focus({ preventScroll:true });
+  });
+  window.addEventListener('pageshow', load);
+})();
+</script>
 <script src="/avatar.js" defer></script>
+<script>
+(() => {
+  'use strict';
+  const el = id => document.getElementById(id);
+  const center=el('notificationCenter'), bell=el('notificationBell'), panel=el('notificationPanel');
+  let items=[], unread=0, cursor=null, busy=false, generation=0, signedIn=false, failure=false;
+  const ar=()=>document.documentElement.lang==='ar';
+  const words=()=>ar()?{title:'الإشعارات',all:'تحديد الكل كمقروء',more:'عرض المزيد',empty:'ما عندك حتى إشعار جديد حالياً.',error:'تعذر تحميل الإشعارات. اضغط على الجرس لإعادة المحاولة.',loading:'جارٍ التحميل…'}:{title:'Notifications',all:'Mark all as read',more:'Load more',empty:'No notifications yet.',error:'Could not load notifications. Open the bell to try again.',loading:'Loading…'};
+  const messages={
+    request_received:['New help request','طلب مساعدة جديد'],request_accepted:['Your request was accepted','تم قبول طلبك'],request_declined:['Your request was declined','تم رفض طلبك'],request_cancelled:['A request was cancelled','تم إلغاء طلب'],request_completed:['Help receipt confirmed','تم تأكيد استلام المساعدة'],post_closed:['The post was closed; your pending request has ended','أُغلق الإعلان وانتهى طلبك المعلّق'],
+    delivery_created:['A delivery has been arranged','تم إنشاء مهمة توصيل'],delivery_details_updated:['Delivery details updated','تم تحديث معلومات التوصيل'],courier_applied:['A courier volunteered','تقدم متطوع للتوصيل'],courier_withdrew:['A courier withdrew their application','سحب متطوع ترشيحه للتوصيل'],courier_approved:['You were selected for delivery','تم اختيارك للتوصيل'],courier_declined:['Your delivery application was not selected','لم يتم اختيار ترشيحك للتوصيل'],courier_assigned:['A courier was selected','تم اختيار متطوع للتوصيل'],courier_released:['The courier withdrew from the delivery','انسحب الموصّل من المهمة'],delivery_cancelled:['Delivery cancelled','تم إلغاء مهمة التوصيل'],delivery_reopened:['Delivery reopened','أُعيد فتح مهمة التوصيل'],delivery_collected:['Collected — on the way','تم الاستلام — في الطريق'],delivery_arrived:['The delivery has arrived','وصلت المساعدة إلى الوجهة'],delivery_completed:['Delivery receipt confirmed','تم تأكيد استلام التوصيل']
+  };
+  async function api(data,before){
+    const response=await fetch('/api/notifications'+(before?'?before='+encodeURIComponent(before):''),data?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),credentials:'same-origin',cache:'no-store'}:{credentials:'same-origin',cache:'no-store'});
+    if(!response.ok) throw new Error(String(response.status));
+    return response.json();
+  }
+  function draw(){
+    const w=words();el('notificationTitle').textContent=w.title;el('notificationReadAll').textContent=w.all;el('notificationMore').textContent=w.more;
+    bell.setAttribute('aria-label',w.title+(unread?' ('+unread+')':''));
+    el('notificationBadge').hidden=!unread;el('notificationBadge').textContent=unread>99?'99+':String(unread);
+    el('notificationReadAll').disabled=busy||!unread||!items.length;
+    el('notificationMore').hidden=!cursor;el('notificationMore').disabled=busy;
+    el('notificationStatus').textContent=failure?w.error:busy&&!items.length?w.loading:!items.length?w.empty:'';
+    const list=el('notificationList');list.replaceChildren();
+    for(const item of items){
+      const li=document.createElement('li'),button=document.createElement('button');button.type='button';button.className='notification-item';button.dataset.unread=String(!item.readAt);
+      const title=document.createElement('strong');title.textContent=(messages[item.type]||['Account update','تحديث في حسابك'])[ar()?1:0];
+      const detail=document.createElement('span');detail.textContent=[item.listingTitle,item.actorName].filter(Boolean).join(' · ');
+      const time=document.createElement('time');time.dateTime=new Date(item.createdAt).toISOString();time.textContent=new Intl.DateTimeFormat(ar()?'ar-MA':'en-GB',{dateStyle:'medium',timeStyle:'short'}).format(new Date(item.createdAt));
+      button.append(title,detail,time);button.addEventListener('click',()=>openItem(item));li.append(button);list.append(li);
+    }
+  }
+  async function refresh(more=false){
+    if(busy||!signedIn)return;
+    const token=generation;busy=true;failure=false;draw();
+    try{
+      const data=await api(null,more?cursor:null);if(token!==generation)return;
+      items=more?[...items,...data.notifications.filter(n=>!items.some(old=>old.id===n.id))]:data.notifications;
+      unread=data.unreadCount;cursor=data.nextCursor;
+    }catch(error){if(token===generation)failure=true;}
+    finally{if(token===generation){busy=false;draw();}}
+  }
+  function close(){panel.hidden=true;bell.setAttribute('aria-expanded','false');}
+  async function openItem(item){
+    const token=generation;
+    try{const result=await api({action:'read',id:item.id});if(token!==generation)return;unread=result.unreadCount;item.readAt=Date.now();failure=false;draw();}
+    catch(error){failure=true;draw();return;}
+    close();
+    location.href='/auth.html?notification='+encodeURIComponent(item.id)+(item.deliveryId?'#myDeliveriesSection':'#accountDashboard');
+  }
+  bell.addEventListener('click',()=>{if(!panel.hidden){close();return;}panel.hidden=false;bell.setAttribute('aria-expanded','true');refresh();});
+  el('notificationMore').addEventListener('click',()=>refresh(true));
+  el('notificationReadAll').addEventListener('click',async()=>{
+    if(busy||!items.length)return;const token=generation,through=Math.max(...items.map(n=>n.id));busy=true;draw();
+    try{const result=await api({action:'read_all',throughId:through});if(token!==generation)return;items.forEach(n=>{if(n.id<=through)n.readAt=n.readAt||Date.now();});unread=result.unreadCount;failure=false;}
+    catch(error){if(token===generation)failure=true;}
+    finally{if(token===generation){busy=false;draw();}}
+  });
+  document.addEventListener('click',event=>{if(!center.contains(event.target))close();});
+  document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!panel.hidden){close();bell.focus();}});
+  function sessionChanged(){
+    const active=!el('homeProfile').hidden;
+    if(active===signedIn)return;signedIn=active;generation++;busy=false;items=[];unread=0;cursor=null;failure=false;center.hidden=!active;close();draw();if(active)refresh();
+  }
+  new MutationObserver(sessionChanged).observe(el('homeProfile'),{attributes:true,attributeFilter:['hidden']});
+  new MutationObserver(draw).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh();});
+  window.addEventListener('qarib:refresh-activity',()=>refresh());
+  setInterval(()=>{if(!document.hidden)refresh();},30000);
+  sessionChanged();draw();
+})();
+</script>
+
+<script>
+(()=>{
+ const get=id=>document.getElementById(id), params=new URLSearchParams(location.search), isFeed=params.get('view')==='feed';
+ const arabic=()=>document.documentElement.lang==='ar';
+ const text=(en,ar)=>arabic()?ar:en;
+ const tr=k=>translations[arabic()?'ar':'en'][k]||k;
+ let posts=[],cursor=null,busy=false,error=false,mode='all',serial=0;
+ const status=p=>p.closed?'closed':Date.parse(p.availableUntil)<=Date.now()?'expired':p.remainingQuantity<=0?'full':'open';
+ const statusText=p=>({open:text('Open','مفتوح'),closed:text('Closed','مغلق'),expired:text('Expired','انتهت المدة'),full:text('Fully allocated','الكمية نفدت')})[status(p)];
+ function age(p){const ms=typeof p.createdAt==='number'?p.createdAt:Date.parse(p.createdAt);const seconds=Math.max(0,Math.floor((Date.now()-ms)/1000));const units=seconds<60?['second',seconds]:seconds<3600?['minute',Math.floor(seconds/60)]:seconds<86400?['hour',Math.floor(seconds/3600)]:['day',Math.floor(seconds/86400)];return new Intl.RelativeTimeFormat(arabic()?'ar':'en',{numeric:'auto'}).format(-units[1],units[0]);}
+ function fresh(p){const time=typeof p.createdAt==='number'?p.createdAt:Date.parse(p.createdAt);return Date.now()-time<86400000;}
+ function node(tag,value,cls){const n=document.createElement(tag);if(value!==undefined)n.textContent=value;if(cls)n.className=cls;return n;}
+ function draw(){
+ get('copyright').textContent=text('© '+new Date().getFullYear()+' Qarib. All rights reserved.','© '+new Date().getFullYear()+' قريب للخير — جميع الحقوق محفوظة.');
+ if(!isFeed)return;
+ get('feedEyebrow').textContent=text('FROM THE COMMUNITY','من المجتمع');get('feedTitle').textContent=text('Browse community posts','تصفّح إعلانات المجتمع');get('feedIntro').textContent=text('Newest first. Discover help and opportunities near you.','الأحدث أولاً. اكتشف المساعدات والفرص القريبة منك.');
+ get('feedPublish').textContent=text('Share an offer','انشر عرض مساعدة');get('feedSearchLabel').textContent=text('Search by keyword or location','البحث بالكلمات أو المكان');get('feedSearchText').textContent=text('Search','بحث');get('feedCityLabel').textContent=text('City','المدينة');get('feedCountryLabel').textContent=text('Country','الدولة');get('feedSearchButton').textContent=text('Search','بحث');get('feedMore').textContent=text('Load more','عرض المزيد');get('feedMore').hidden=!cursor;get('feedMore').disabled=busy;
+ const labels={all:text('Latest','الأحدث'),new:text('New · last 24 hours','جديد · آخر 24 ساعة'),open:text('Open','مفتوح'),ended:text('Ended','منتهي')};
+ get('feedTabs').querySelectorAll('button').forEach(b=>{b.textContent=labels[b.dataset.mode];b.setAttribute('aria-pressed',String(mode===b.dataset.mode));b.disabled=busy;});
+ get('feedSearchButton').disabled=busy;
+ get('feedStatus').textContent=busy?text('Loading…','جارٍ التحميل…'):error?text('Could not load posts. Try searching again.','تعذر تحميل الإعلانات. حاول البحث مجدداً.'):!posts.length?text('No matching posts yet.','لا توجد إعلانات مطابقة حالياً.'):'';
+ get('feedGrid').setAttribute('aria-busy',String(busy));
+ get('feedGrid').replaceChildren(...posts.map(p=>{
+ const card=node('article',undefined,'card'),badges=node('div',undefined,'home-badges');badges.append(node('span',tr(p.kind),'home-badge'),node('span',statusText(p),'feed-status'+(status(p)==='open'?'':' ended')));if(fresh(p))badges.append(node('span',text('New','جديد'),'feed-new'));
+ card.append(badges,node('h2',p.title),node('p',age(p),'feed-time'),node('p',p.description,'excerpt'),node('p',[p.city,p.country].filter(Boolean).join(' · ')),node('p',text('Available: ','المتاح: ')+p.remainingQuantity+' '+tr(p.unit)));
+ const details=node('details'),summary=node('summary',text('Post details','تفاصيل الإعلان'));details.append(summary,node('p',tr(p.category)),node('p',text('Published by: ','نشره: ')+p.ownerName),node('p',text('Available until: ','متاح إلى: ')+new Intl.DateTimeFormat(arabic()?'ar-MA':'en-GB',{dateStyle:'medium',timeStyle:'short'}).format(new Date(p.availableUntil))));if(p.foodDetails)details.append(node('p',p.foodDetails));card.append(details);
+ if(status(p)==='open'){const link=node('a',text('Respond to this post','التفاعل مع الإعلان'),'button secondary');link.href='/community.html?'+new URLSearchParams({search:p.title});card.append(link);}return card;
+ }));
+ }
+ async function load(more=false){if(busy)return;busy=true;error=false;const token=++serial;draw();
+ const query=new URLSearchParams(new FormData(get('feedSearch')));query.set('browse','1');query.set('status',mode);if(params.get('kind'))query.set('kind',params.get('kind'));if(more&&cursor)query.set('cursor',cursor);
+ try{const response=await fetch('/api/listings?'+query,{cache:'no-store',credentials:'same-origin'});if(!response.ok)throw Error();const data=await response.json();if(token!==serial)return;
+ posts=more?[...posts,...data.listings.filter(p=>!posts.some(old=>old.id===p.id))]:data.listings;cursor=data.nextCursor;
+ }catch(e){error=true;}finally{busy=false;draw();}}
+ if(isFeed){document.querySelector('main').hidden=true;get('feedPage').hidden=false;document.querySelectorAll('a[href="#how"]').forEach(a=>a.href='/#how');get('feedTabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||busy)return;mode=b.dataset.mode;posts=[];cursor=null;load();});get('feedSearch').addEventListener('submit',e=>{e.preventDefault();if(busy)return;posts=[];cursor=null;load();});get('feedMore').addEventListener('click',()=>load(true));load();}
+ new MutationObserver(draw).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});setInterval(draw,60000);draw();
+})();
+</script>
+
 </body>
 </html>

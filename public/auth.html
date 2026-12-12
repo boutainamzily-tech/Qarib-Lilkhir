@@ -7,6 +7,24 @@
   <title>Join Qarib</title>
   <link rel="stylesheet" href="/auth.css">
   <script src="/auth.js" defer></script>
+<style>
+.notification-center{position:relative}
+.notification-bell{position:relative;display:grid;place-items:center;width:44px;height:44px;border:1px solid var(--line,#dedfd4);border-radius:50%;background:white;color:#174d40;cursor:pointer}
+.notification-badge{position:absolute;top:-5px;inset-inline-end:-6px;min-width:21px;padding:0 4px;border-radius:20px;background:#a33b2c;color:white;font:700 12px/21px system-ui}
+.notification-panel{position:absolute;top:calc(100% + 12px);inset-inline-end:0;width:min(370px,calc(100vw - 32px));max-height:70vh;overflow:auto;z-index:50;background:#fffdf8;border:1px solid #dedfd4;border-radius:16px;box-shadow:0 15px 40px #10392f26;color:#203c34;text-align:start}
+.notification-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:15px;border-bottom:1px solid #dedfd4;flex-wrap:wrap}
+.notification-toolbar h2{font-size:18px;margin:0}
+.notification-toolbar button,.notification-more{border:0;background:transparent;color:#174d40;text-decoration:underline;cursor:pointer;font:inherit;font-size:13px;padding:7px}
+.notification-list{list-style:none;margin:0;padding:0}
+.notification-item{display:block;width:100%;text-align:start;border:0;border-bottom:1px solid #dedfd4;background:transparent;color:inherit;padding:14px 16px;font:inherit;cursor:pointer;overflow-wrap:anywhere}
+.notification-item[data-unread="true"]{background:#edf4ed;border-inline-start:4px solid #174d40}
+.notification-item:hover{background:#e4eee5}
+.notification-item strong,.notification-item time{display:block}
+.notification-item time{font-size:12px;color:#62736a;margin-top:5px}
+.notification-status{padding:12px 16px;margin:0;font-size:14px}
+.notification-more{display:block;margin:8px auto}
+@media(max-width:480px){.notification-panel{position:fixed;top:90px;inset-inline:16px;width:auto;max-height:70vh}}
+</style>
 </head>
 
 <body>
@@ -20,6 +38,19 @@
     <button id="languageButton" class="language-button" type="button">
       العربية
     </button>
+
+    <div id="notificationCenter" class="notification-center" hidden>
+      <button id="notificationBell" class="notification-bell" type="button" aria-label="Notifications" aria-expanded="false" aria-controls="notificationPanel">
+        <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>
+        <span id="notificationBadge" class="notification-badge" hidden></span>
+      </button>
+      <section id="notificationPanel" class="notification-panel" aria-labelledby="notificationTitle" hidden>
+        <div class="notification-toolbar"><h2 id="notificationTitle">Notifications</h2><button id="notificationReadAll" type="button">Mark all as read</button></div>
+        <p id="notificationStatus" class="notification-status" role="status" aria-live="polite"></p>
+        <ul id="notificationList" class="notification-list"></ul>
+        <button id="notificationMore" class="notification-more" type="button" hidden>Load more</button>
+      </section>
+    </div>
 
     <details id="profileMenu" class="profile-menu" hidden>
       <summary>
@@ -486,6 +517,7 @@
     <label class="checkbox-option">
       <input
         id="editVolunteer"
+        
         name="volunteer"
         type="checkbox">
 
@@ -591,5 +623,88 @@
     </section>
   </main>
   <script src="/avatar.js" defer></script>
+
+<script>
+(() => {
+  'use strict';
+  const el = id => document.getElementById(id);
+  const center=el('notificationCenter'), bell=el('notificationBell'), panel=el('notificationPanel');
+  let items=[], unread=0, cursor=null, busy=false, generation=0, signedIn=false, failure=false;
+  const ar=()=>document.documentElement.lang==='ar';
+  const words=()=>ar()?{title:'الإشعارات',all:'تحديد الكل كمقروء',more:'عرض المزيد',empty:'ما عندك حتى إشعار جديد حالياً.',error:'تعذر تحميل الإشعارات. اضغط على الجرس لإعادة المحاولة.',loading:'جارٍ التحميل…'}:{title:'Notifications',all:'Mark all as read',more:'Load more',empty:'No notifications yet.',error:'Could not load notifications. Open the bell to try again.',loading:'Loading…'};
+  const messages={
+    request_received:['New help request','طلب مساعدة جديد'],request_accepted:['Your request was accepted','تم قبول طلبك'],request_declined:['Your request was declined','تم رفض طلبك'],request_cancelled:['A request was cancelled','تم إلغاء طلب'],request_completed:['Help receipt confirmed','تم تأكيد استلام المساعدة'],post_closed:['The post was closed; your pending request has ended','أُغلق الإعلان وانتهى طلبك المعلّق'],
+    delivery_created:['A delivery has been arranged','تم إنشاء مهمة توصيل'],delivery_details_updated:['Delivery details updated','تم تحديث معلومات التوصيل'],courier_applied:['A courier volunteered','تقدم متطوع للتوصيل'],courier_withdrew:['A courier withdrew their application','سحب متطوع ترشيحه للتوصيل'],courier_approved:['You were selected for delivery','تم اختيارك للتوصيل'],courier_declined:['Your delivery application was not selected','لم يتم اختيار ترشيحك للتوصيل'],courier_assigned:['A courier was selected','تم اختيار متطوع للتوصيل'],courier_released:['The courier withdrew from the delivery','انسحب الموصّل من المهمة'],delivery_cancelled:['Delivery cancelled','تم إلغاء مهمة التوصيل'],delivery_reopened:['Delivery reopened','أُعيد فتح مهمة التوصيل'],delivery_collected:['Collected — on the way','تم الاستلام — في الطريق'],delivery_arrived:['The delivery has arrived','وصلت المساعدة إلى الوجهة'],delivery_completed:['Delivery receipt confirmed','تم تأكيد استلام التوصيل']
+  };
+  async function api(data,before){
+    const response=await fetch('/api/notifications'+(before?'?before='+encodeURIComponent(before):''),data?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),credentials:'same-origin',cache:'no-store'}:{credentials:'same-origin',cache:'no-store'});
+    if(!response.ok) throw new Error(String(response.status));
+    return response.json();
+  }
+  function draw(){
+    const w=words();el('notificationTitle').textContent=w.title;el('notificationReadAll').textContent=w.all;el('notificationMore').textContent=w.more;
+    bell.setAttribute('aria-label',w.title+(unread?' ('+unread+')':''));
+    el('notificationBadge').hidden=!unread;el('notificationBadge').textContent=unread>99?'99+':String(unread);
+    el('notificationReadAll').disabled=busy||!unread||!items.length;
+    el('notificationMore').hidden=!cursor;el('notificationMore').disabled=busy;
+    el('notificationStatus').textContent=failure?w.error:busy&&!items.length?w.loading:!items.length?w.empty:'';
+    const list=el('notificationList');list.replaceChildren();
+    for(const item of items){
+      const li=document.createElement('li'),button=document.createElement('button');button.type='button';button.className='notification-item';button.dataset.unread=String(!item.readAt);
+      const title=document.createElement('strong');title.textContent=(messages[item.type]||['Account update','تحديث في حسابك'])[ar()?1:0];
+      const detail=document.createElement('span');detail.textContent=[item.listingTitle,item.actorName].filter(Boolean).join(' · ');
+      const time=document.createElement('time');time.dateTime=new Date(item.createdAt).toISOString();time.textContent=new Intl.DateTimeFormat(ar()?'ar-MA':'en-GB',{dateStyle:'medium',timeStyle:'short'}).format(new Date(item.createdAt));
+      button.append(title,detail,time);button.addEventListener('click',()=>openItem(item));li.append(button);list.append(li);
+    }
+  }
+  async function refresh(more=false){
+    if(busy||!signedIn)return;
+    const token=generation;busy=true;failure=false;draw();
+    try{
+      const data=await api(null,more?cursor:null);if(token!==generation)return;
+      items=more?[...items,...data.notifications.filter(n=>!items.some(old=>old.id===n.id))]:data.notifications;
+      unread=data.unreadCount;cursor=data.nextCursor;
+    }catch(error){if(token===generation)failure=true;}
+    finally{if(token===generation){busy=false;draw();}}
+  }
+  function close(){panel.hidden=true;bell.setAttribute('aria-expanded','false');}
+  async function openItem(item){
+    const token=generation;
+    try{const result=await api({action:'read',id:item.id});if(token!==generation)return;unread=result.unreadCount;item.readAt=Date.now();failure=false;draw();}
+    catch(error){failure=true;draw();return;}
+    close();
+    let target;
+    if(item.deliveryId)target=el('myDeliveriesSection');
+    else if(['request_completed','delivery_completed'].includes(item.type))target=el('dashboardCompleted');
+    else if(['request_received','request_cancelled'].includes(item.type))target=el('dashboardIncoming');
+    else target=el('dashboardOutgoing');
+    const section=target?.closest('details');if(section)section.open=true;
+    target?.scrollIntoView({behavior:'smooth',block:'start'});
+    if(section){const summary=section.querySelector('summary');summary?.focus();}
+    window.dispatchEvent(new Event('qarib:refresh-activity'));
+  }
+  bell.addEventListener('click',()=>{if(!panel.hidden){close();return;}panel.hidden=false;bell.setAttribute('aria-expanded','true');refresh();});
+  el('notificationMore').addEventListener('click',()=>refresh(true));
+  el('notificationReadAll').addEventListener('click',async()=>{
+    if(busy||!items.length)return;const token=generation,through=Math.max(...items.map(n=>n.id));busy=true;draw();
+    try{const result=await api({action:'read_all',throughId:through});if(token!==generation)return;items.forEach(n=>{if(n.id<=through)n.readAt=n.readAt||Date.now();});unread=result.unreadCount;failure=false;}
+    catch(error){if(token===generation)failure=true;}
+    finally{if(token===generation){busy=false;draw();}}
+  });
+  document.addEventListener('click',event=>{if(!center.contains(event.target))close();});
+  document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!panel.hidden){close();bell.focus();}});
+  function sessionChanged(){
+    const active=!el('accountArea').hidden;
+    if(active===signedIn)return;signedIn=active;generation++;busy=false;items=[];unread=0;cursor=null;failure=false;center.hidden=!active;close();draw();if(active)refresh();
+  }
+  new MutationObserver(sessionChanged).observe(el('accountArea'),{attributes:true,attributeFilter:['hidden']});
+  new MutationObserver(draw).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh();});
+  window.addEventListener('qarib:refresh-activity',()=>refresh());
+  setInterval(()=>{if(!document.hidden)refresh();},30000);
+  sessionChanged();draw();
+})();
+</script>
+
 </body>
 </html>

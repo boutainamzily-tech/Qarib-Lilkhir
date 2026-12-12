@@ -649,7 +649,7 @@ async function deliveriesApi(req, res, pathname) {
       values.push(positiveId(cursor));
     }
     const rows = db.prepare(`
-      ${deliverySelect} WHERE ${conditions.join(' AND ')}
+      ${deliverySelect} WHERE ${(conditions.length ? conditions.join(' AND ') : '1 = 1')}
       ORDER BY d.id DESC LIMIT 25
     `).all(...values);
     const page = rows.slice(0, 24);
@@ -667,6 +667,8 @@ async function deliveriesApi(req, res, pathname) {
   const data = await readJson(req);
   let deliveryId;
 
+  let notificationBefore;
+  let notificationApplications = [];
   db.exec('BEGIN IMMEDIATE');
   try {
     if (data.action === 'create') {
@@ -712,6 +714,8 @@ async function deliveriesApi(req, res, pathname) {
     } else {
       deliveryId = positiveId(data.deliveryId);
       const task = db.prepare(`${deliverySelect} WHERE d.id = ?`).get(deliveryId);
+      notificationBefore = task;
+      notificationApplications = db.prepare("SELECT * FROM delivery_applications WHERE delivery_id = ? AND status = 'pending'").all(deliveryId);
       if (!task) throw new RequestError(404, 'DELIVERY_NOT_FOUND');
       const participant = [task.owner_id, task.requester_id].includes(user.id);
       const assigned = task.courier_id === user.id;
@@ -825,6 +829,7 @@ async function deliveriesApi(req, res, pathname) {
         throw new RequestError(400, 'INVALID_ACTION');
       }
     }
+    notifyDeliveryAction(data,deliveryId,user,notificationBefore,notificationApplications);
     db.exec('COMMIT');
   } catch (error) {
     db.exec('ROLLBACK');
@@ -894,6 +899,9 @@ async function manageListing(req, res) {
     if (old.revision !== revision) throw new RequestError(409, 'LISTING_CHANGED');
 
     if (data.action === 'close') {
+      for (const pending of db.prepare("SELECT id, requester_id FROM listing_requests WHERE listing_id = ? AND status = 'pending'").all(id)) {
+        notifyAccounts([pending.requester_id],user,'post_closed',{id:pending.id,listing_title:old.title});
+      }
       db.prepare('UPDATE listings SET closed = 1, revision = revision + 1 WHERE id = ?').run(id);
       // Accepted help and its delivery remain valid; pending responses end.
       db.prepare(`UPDATE listing_requests SET status = 'declined', updated_at = ?
@@ -1113,6 +1121,7 @@ async function listingRequestsApi(req, res, pathname) {
 
   // No awaits inside the transaction: quantity checks and writes
   // happen together, including when several users send requests.
+  let notificationPreviousDelivery;
   db.exec('BEGIN IMMEDIATE');
 
   let requestId;
@@ -1200,6 +1209,7 @@ async function listingRequestsApi(req, res, pathname) {
         throw new RequestError(404, 'REQUEST_NOT_FOUND');
       }
 
+      notificationPreviousDelivery = deliveryForRequest(row.id);
       let status;
 
       if (['accept', 'decline'].includes(data.action)) {
@@ -1274,6 +1284,7 @@ async function listingRequestsApi(req, res, pathname) {
       `).run(status, Date.now(), requestId);
     }
 
+    notifyRequestAction(data,requestId,user,notificationPreviousDelivery);
     db.exec('COMMIT');
   } catch (error) {
     db.exec('ROLLBACK');
@@ -1377,6 +1388,25 @@ async function communityApi(req, res, pathname) {
   )`,
 ];
     const parameters = [new Date().toISOString()];
+    const browse = url.searchParams.get('browse') === '1';
+    const feedStatus = url.searchParams.get('status') || 'all';
+    if (browse) {
+      if (!['all','new','open','ended'].includes(feedStatus)) throw new RequestError(400,'INVALID_FILTER');
+      if (feedStatus !== 'open') {
+        conditions.length = 0;
+        parameters.length = 0;
+      }
+      if (feedStatus === 'new') {
+        conditions.push('listings.created_at >= ?');
+        parameters.push(Date.now() - 86400000);
+      }
+      if (feedStatus === 'ended') {
+        conditions.push(`(listings.closed = 1 OR listings.available_until <= ? OR listings.quantity <= (
+          SELECT COALESCE(SUM(r.quantity),0) FROM listing_requests r WHERE r.listing_id = listings.id AND r.status IN ('accepted','completed')))`);
+        parameters.push(new Date().toISOString());
+      }
+    }
+
 
     for (const key of ['country', 'city']) {
       const value = (url.searchParams.get(key) || '').trim();
@@ -1441,7 +1471,7 @@ async function communityApi(req, res, pathname) {
       SELECT listings.*, users.name AS owner_name
       FROM listings
       JOIN users ON users.id = listings.owner_id
-      WHERE ${conditions.join(' AND ')}
+      WHERE ${(conditions.length ? conditions.join(' AND ') : '1 = 1')}
       ORDER BY listings.id DESC
       LIMIT 25
     `).all(...parameters);
@@ -1566,6 +1596,82 @@ async function communityApi(req, res, pathname) {
     listing: listingToPublic(row),
   });
 }
+
+// Account notifications: event snapshots contain no private contact details.
+db.exec(`CREATE TABLE IF NOT EXISTS notifications (
+  id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  type TEXT NOT NULL, actor_name TEXT NOT NULL, listing_title TEXT NOT NULL,
+  request_id INTEGER, delivery_id INTEGER, created_at INTEGER NOT NULL, read_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS notifications_user_id ON notifications(user_id, id DESC);`);
+function notifyAccounts(ids, actor, type, row) {
+  for (const id of new Set(ids.filter(id => id && id !== actor.id))) {
+    db.prepare(`INSERT INTO notifications
+      (user_id,type,actor_name,listing_title,request_id,delivery_id,created_at)
+      VALUES (?,?,?,?,?,?,?)`).run(id,type,actor.name,row.listing_title || '',
+        row.request_id || row.id || null,row.delivery_id || null,Date.now());
+  }
+}
+function notifyRequestAction(data, id, actor, previousDelivery) {
+  const row = db.prepare(`${requestSelect} WHERE r.id = ?`).get(id);
+  const types = {create:'request_received',accept:'request_accepted',decline:'request_declined',
+    cancel:'request_cancelled',complete:'request_completed'};
+  const recipients = data.action === 'create' ? [row.owner_id] :
+    ['accept','decline'].includes(data.action) ? [row.requester_id] :
+    [row.owner_id,row.requester_id,previousDelivery?.courier_id];
+  notifyAccounts(recipients,actor,types[data.action], {...row,delivery_id:previousDelivery?.id});
+}
+function notifyDeliveryAction(data,id,actor,before,applications) {
+  const row = db.prepare(`${deliverySelect} WHERE d.id = ?`).get(id);
+  const payload = {...row,delivery_id:row.id};
+  const parties = [row.owner_id,row.requester_id];
+  const types = {create:'delivery_created',details:'delivery_details_updated',apply:'courier_applied',
+    withdraw:'courier_withdrew',release:'courier_released',cancel:'delivery_cancelled',
+    reopen:'delivery_reopened',pickup:'delivery_collected',deliver:'delivery_arrived',confirm:'delivery_completed'};
+  if (['approve','decline'].includes(data.action)) {
+    for (const app of applications) {
+      if (data.action === 'approve' || app.id === Number(data.applicationId)) {
+        notifyAccounts([app.courier_id],actor,
+          data.action === 'approve' && app.id === Number(data.applicationId) ? 'courier_approved' : 'courier_declined',payload);
+      }
+    }
+    if (data.action === 'approve') notifyAccounts(parties,actor,'courier_assigned',payload);
+  } else {
+    const recipients = ['apply','withdraw'].includes(data.action) ? [row.owner_id] :
+      [...parties,...(['cancel','confirm'].includes(data.action) ? [before?.courier_id] : [])];
+    notifyAccounts(recipients,actor,types[data.action],payload);
+  }
+}
+async function notificationsApi(req,res) {
+  const user = currentUser(req);
+  if (!user) throw new RequestError(401,'SIGN_IN_REQUIRED');
+  const count = () => db.prepare('SELECT COUNT(*) AS n FROM notifications WHERE user_id = ? AND read_at IS NULL').get(user.id).n;
+  if (req.method === 'GET') {
+    const params = new URL(req.url,'http://localhost').searchParams;
+    const before = params.has('before') ? positiveId(params.get('before')) : Number.MAX_SAFE_INTEGER;
+    const rows = db.prepare(`SELECT * FROM notifications WHERE user_id = ? AND id < ? ORDER BY id DESC LIMIT 21`).all(user.id,before);
+    const more = rows.length > 20;
+    const notifications = rows.slice(0,20).map(r => ({id:r.id,type:r.type,actorName:r.actor_name,
+      listingTitle:r.listing_title,requestId:r.request_id,deliveryId:r.delivery_id,
+      createdAt:r.created_at,readAt:r.read_at}));
+    return reply(res,200,{notifications,unreadCount:count(),nextCursor:more ? notifications.at(-1).id : null});
+  }
+  if (req.method !== 'POST') throw new RequestError(405,'METHOD_NOT_ALLOWED');
+  checkOrigin(req);
+  const data = await readJson(req);
+  if (data.action === 'read') {
+    const id = positiveId(data.id);
+    if (!db.prepare('SELECT id FROM notifications WHERE id = ? AND user_id = ?').get(id,user.id)) {
+      throw new RequestError(404,'NOTIFICATION_NOT_FOUND');
+    }
+    db.prepare('UPDATE notifications SET read_at = COALESCE(read_at,?) WHERE id = ? AND user_id = ?').run(Date.now(),id,user.id);
+  } else if (data.action === 'read_all') {
+    const through = positiveId(data.throughId);
+    db.prepare('UPDATE notifications SET read_at = ? WHERE user_id = ? AND id <= ? AND read_at IS NULL').run(Date.now(),user.id,through);
+  } else throw new RequestError(400,'INVALID_ACTION');
+  return reply(res,200,{ok:true,unreadCount:count()});
+}
+
 const server = http.createServer(async (req, res) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
@@ -1573,6 +1679,7 @@ const server = http.createServer(async (req, res) => {
 
   try {
     const pathname = new URL(req.url, 'http://localhost').pathname;
+    if (pathname === '/api/notifications') return await notificationsApi(req,res);
     if (pathname === '/api/listings/manage') {
       return await manageListing(req, res);
     }

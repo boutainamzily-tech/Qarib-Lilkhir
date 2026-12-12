@@ -427,6 +427,7 @@ function fixTranslationKeys() {
 
   // Match other existing English labels to their translation keys
   const aliases = {
+    "Share what you can give, find support, or volunteer nearby. In Ramadan and throughout the year.": "intro",
     "Search": "search",
     "Listing type": "kind",
     "All types": "all",
@@ -1164,6 +1165,13 @@ function fixTranslationKeys() {
 
   async function initialize() {
     $('publishForm').noValidate = true;
+    const entry = new URLSearchParams(window.location.search);
+    const filterIds = { search: 'searchInput', country: 'filterCountry', city: 'filterCity',
+      kind: 'filterKind', category: 'filterCategory' };
+    for (const [key, id] of Object.entries(filterIds)) {
+      const value = entry.get(key);
+      if (value !== null) $(id).value = value;
+    }
     applyLanguage();
     updateFoodFields();
 
@@ -1174,6 +1182,19 @@ function fixTranslationKeys() {
       user = null;
     }
 
+    const compose = entry.get('compose');
+    if (compose === 'offer' || compose === 'request') {
+      if (!user) {
+        const next = '/community.html?compose=' + compose;
+        window.location.assign('/auth.html?' + new URLSearchParams({ next }));
+        return;
+      }
+      $('listingKind').value = compose;
+      entry.delete('compose');
+      window.history.replaceState(null, '', window.location.pathname +
+        (entry.toString() ? '?' + entry : ''));
+      $('openPublish').click();
+    }
     await Promise.all([loadListings(), loadActivity()]);
   }
 

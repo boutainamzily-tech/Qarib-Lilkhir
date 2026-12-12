@@ -1678,3 +1678,20 @@ document.addEventListener("keydown", event => {
   }).observe(element('accountArea'), { attributes: true, attributeFilter: ['hidden'] });
   renderLabels();
 })();
+
+// Return to the requested post form after a successful sign-in.
+(() => {
+  const next = new URLSearchParams(window.location.search).get('next');
+  if (!['/community.html?compose=request', '/community.html?compose=offer'].includes(next)) return;
+  let returning = false;
+  function resume() {
+    if (!returning && user && !busy && !checkingSession) {
+      returning = true;
+      window.location.replace(next);
+    }
+  }
+  new MutationObserver(resume).observe(element('accountArea'), {
+    attributes: true, attributeFilter: ['hidden'],
+  });
+  resume();
+})();
