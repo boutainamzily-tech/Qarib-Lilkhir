@@ -363,6 +363,14 @@
  }
 }
 </style>
+<style>
+.volunteer-film{position:relative;width:100%;max-width:440px;height:530px;justify-self:center;border-radius:30px;overflow:hidden;background:#174f40;box-shadow:0 20px 60px #164c3520}
+.volunteer-film video{display:block;width:100%;height:100%;object-fit:cover;object-position:center 45%}
+.film-shade{position:absolute;inset:45% 0 0;background:linear-gradient(transparent,rgba(0,35,25,.85));pointer-events:none}
+.film-caption{position:absolute;bottom:32px;inset-inline:26px;color:white;pointer-events:none}.film-caption span{display:block;font-size:27px;font-weight:750;line-height:1.4}.film-caption small{display:block;margin-top:8px;color:#ffffffd9;font-size:13px}
+#filmToggle{position:absolute;top:18px;inset-inline-end:18px;border:1px solid #ffffff90;border-radius:30px;background:#103c30cf;color:white;padding:10px 16px;cursor:pointer;font:inherit}#filmToggle:focus-visible{outline:3px solid #efc86b;outline-offset:3px}
+@media(max-width:800px){.volunteer-film{height:440px;max-width:540px}}@media(max-width:520px){.volunteer-film{height:390px;border-radius:22px}.film-caption span{font-size:24px}}
+</style>
 </head>
 
 <body>
@@ -435,26 +443,13 @@
         </p>
       </div>
 
-      <aside class="preview" aria-labelledby="previewHeading">
-        <div class="preview-top">
-          <span class="preview-label" data-i18n="previewLabel">What helping can look like</span>
-          <span class="demo-tag" data-i18n="demoTag">Illustrative examples</span>
-        </div>
-        <h2 id="previewHeading" data-i18n="previewHeading">
-          Different ways to give. One place to connect.
-        </h2>
-
-        <article class="example">
-          <span class="category" data-i18n="exampleOneCategory">VOLUNTEER YOUR TIME</span>
-          <h3 data-i18n="exampleOneTitle">An hour to pack food baskets</h3>
-          <p data-i18n="exampleOneText">A local charity can invite volunteers for a specific task.</p>
-        </article>
-
-        <article class="example">
-          <span class="category" data-i18n="exampleTwoCategory">SHARE A MEAL</span>
-          <h3 data-i18n="exampleTwoTitle">A warm meal along your journey</h3>
-          <p data-i18n="exampleTwoText">A restaurant can offer meals for collection at a fixed location.</p>
-        </article>
+      <aside class="volunteer-film" aria-label="Volunteering">
+        <video id="volunteerVideo" muted loop playsinline preload="none" poster="/volunteers-poster.jpg" aria-label="Volunteers packing food donations">
+          <source src="/volunteers.mp4" type="video/mp4">
+        </video>
+        <div class="film-shade"></div>
+        <div class="film-caption"><span id="filmCaption">Small acts. Shared kindness.</span><small id="filmNote">Illustrative volunteering footage</small></div>
+        <button type="button" id="filmToggle">Play video</button>
       </aside>
     </div>
 
@@ -1044,5 +1039,12 @@
 })();
 </script>
 
+<script>
+(()=>{const v=document.getElementById('volunteerVideo'),b=document.getElementById('filmToggle');
+const draw=()=>{const ar=document.documentElement.lang==='ar';document.getElementById('filmCaption').textContent=ar?'بخطوات صغيرة، كنصنعو الخير معاً':'Small acts. Shared kindness.';document.getElementById('filmNote').textContent=ar?'مشاهد توضيحية للعمل التطوعي':'Illustrative volunteering footage';b.textContent=v.paused?(ar?'تشغيل الفيديو':'Play video'):(ar?'إيقاف الفيديو':'Pause video');v.setAttribute('aria-label',ar?'متطوعون كيحضّرو مساعدات غذائية':'Volunteers packing food donations');};
+b.addEventListener('click',()=>{if(v.paused)v.play().catch(()=>{});else v.pause();});v.addEventListener('play',draw);v.addEventListener('pause',draw);new MutationObserver(draw).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)v.pause();});
+if(!matchMedia('(prefers-reduced-motion: reduce)').matches&&!navigator.connection?.saveData){new IntersectionObserver((entries,observer)=>{if(entries[0].isIntersecting){v.play().catch(()=>{});observer.disconnect();}},{threshold:.25}).observe(v);}draw();})();
+</script>
 </body>
 </html>

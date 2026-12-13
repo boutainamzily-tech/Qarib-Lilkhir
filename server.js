@@ -381,6 +381,8 @@ async function login(req, res) {
 }
 
 const staticFiles = new Map([
+  ['/volunteers.mp4', ['volunteers.mp4', 'video/mp4']],
+  ['/volunteers-poster.jpg', ['volunteers-poster.jpg', 'image/jpeg']],
     ['/avatar.js', ['avatar.js', 'text/javascript; charset=utf-8']],
   ['/', ['index.html', 'text/html; charset=utf-8']],
   ['/auth.html', ['auth.html', 'text/html; charset=utf-8']],
@@ -1813,6 +1815,27 @@ if (Object.hasOwn(communityFiles, pathname)) {
         return reply(res, 404, { error: 'PAGE_NOT_FOUND' });
       }
       throw error;
+    }
+
+    if (pathname === '/volunteers.mp4') {
+      const size = content.length;
+      const headers = { 'Content-Type': 'video/mp4', 'Accept-Ranges': 'bytes', 'Cache-Control': 'public, max-age=3600' };
+      if (req.headers.range) {
+        const match = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range);
+        let start = 0, end = size - 1;
+        if (match && (match[1] || match[2])) {
+          if (!match[1]) start = Math.max(0, size - Number(match[2]));
+          else { start = Number(match[1]); if (match[2]) end = Math.min(end, Number(match[2])); }
+        } else start = size;
+        if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start >= size || start > end) {
+          res.writeHead(416, { ...headers, 'Content-Range': `bytes */${size}` });
+          return res.end();
+        }
+        res.writeHead(206, { ...headers, 'Content-Range': `bytes ${start}-${end}/${size}`, 'Content-Length': end - start + 1 });
+        return res.end(req.method === 'HEAD' ? undefined : content.subarray(start, end + 1));
+      }
+      res.writeHead(200, { ...headers, 'Content-Length': size });
+      return res.end(req.method === 'HEAD' ? undefined : content);
     }
 
     res.writeHead(200, {
