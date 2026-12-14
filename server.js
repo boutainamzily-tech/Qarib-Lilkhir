@@ -709,8 +709,8 @@ async function deliveriesApi(req, res, pathname) {
       `).run(requestId,
         listingText(data, 'country', 1, 100),
         listingText(data, 'city', 1, 100),
-        listingText(data, 'pickupArea', 1, 120),
-        listingText(data, 'dropoffArea', 1, 120),
+        response.kind === 'offer' ? listingText(data, 'pickupArea', 1, 120) : '',
+        response.kind === 'request' ? listingText(data, 'dropoffArea', 1, 120) : '',
         from.toISOString(), until.toISOString(), now, now);
       deliveryId = Number(result.lastInsertRowid);
     } else {
@@ -736,17 +736,19 @@ async function deliveriesApi(req, res, pathname) {
         if (!participant) throw new RequestError(403, 'NOT_ALLOWED');
         requireState(['draft', 'open']);
         if (expired) throw new RequestError(409, 'DELIVERY_EXPIRED');
+        const area = listingText(data, user.id === giverId ? 'pickupArea' : 'dropoffArea', 1, 120);
         const address = listingText(data, 'address', 5, 500);
         const contact = listingText({ contact: data.contact ?? '' }, 'contact', 0, 200);
         if (user.id === giverId) {
-          db.prepare(`UPDATE deliveries SET pickup_address = ?, pickup_contact = ?,
-            updated_at = ? WHERE id = ?`).run(address, contact, now, deliveryId);
+          db.prepare(`UPDATE deliveries SET pickup_area = ?, pickup_address = ?, pickup_contact = ?,
+            updated_at = ? WHERE id = ?`).run(area, address, contact, now, deliveryId);
         } else {
-          db.prepare(`UPDATE deliveries SET dropoff_address = ?, dropoff_contact = ?,
-            updated_at = ? WHERE id = ?`).run(address, contact, now, deliveryId);
+          db.prepare(`UPDATE deliveries SET dropoff_area = ?, dropoff_address = ?, dropoff_contact = ?,
+            updated_at = ? WHERE id = ?`).run(area, address, contact, now, deliveryId);
         }
         db.prepare(`UPDATE deliveries SET status = CASE
-          WHEN pickup_address != '' AND dropoff_address != '' THEN 'open'
+          WHEN pickup_area != '' AND dropoff_area != ''
+            AND pickup_address != '' AND dropoff_address != '' THEN 'open'
           ELSE 'draft' END WHERE id = ?`).run(deliveryId);
       } else if (data.action === 'apply') {
         if (!user.courier) throw new RequestError(403, 'COURIER_REQUIRED');
@@ -809,7 +811,8 @@ async function deliveriesApi(req, res, pathname) {
         requireState(['cancelled']);
         if (expired) throw new RequestError(409, 'DELIVERY_EXPIRED');
         db.prepare(`UPDATE deliveries SET courier_id = NULL, status = CASE
-          WHEN pickup_address != '' AND dropoff_address != '' THEN 'open'
+          WHEN pickup_area != '' AND dropoff_area != ''
+            AND pickup_address != '' AND dropoff_address != '' THEN 'open'
           ELSE 'draft' END, updated_at = ? WHERE id = ?`).run(now, deliveryId);
       } else if (['pickup', 'deliver'].includes(data.action)) {
         if (!assigned) throw new RequestError(403, 'NOT_ALLOWED');

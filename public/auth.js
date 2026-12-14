@@ -1076,7 +1076,7 @@ document.addEventListener("keydown", event => {
     failed: ['Could not load deliveries. Try refreshing.', 'تعذّر تحميل التوصيلات. حاول التحديث مجددًا.'],
     saved: ['Saved successfully.', 'تم الحفظ بنجاح.'],
     create: ['Arrange volunteer delivery', 'تنظيم توصيل تطوعي'],
-    createHint: ['Enter public neighbourhoods only. Each party adds their own exact address after the task is created. The task opens to couriers when both addresses are ready.', 'اكتب الأحياء العامة فقط. بعد إنشاء المهمة، يدخل كل طرف عنوانه الدقيق. تظهر المهمة للمتطوعين بعد اكتمال العنوانين.'],
+    createHint: ['Enter only your own public neighbourhood. Each party adds their own neighbourhood and exact address after the task is created. The task opens to couriers when both addresses are ready.', 'اكتب حيّك العام فقط. بعد إنشاء المهمة، يدخل كل طرف حيّه وعنوانه الدقيق. تظهر المهمة للمتطوعين بعد اكتمال العنوانين.'],
     pickupArea: ['Collection neighbourhood', 'حي الاستلام'],
     dropoffArea: ['Destination neighbourhood', 'حي الوجهة'],
     availableFrom: ['Collection starts', 'بداية وقت الاستلام'],
@@ -1223,8 +1223,11 @@ document.addEventListener("keydown", event => {
     form.append(translated('p', 'createHint', 'field-help'));
     field(form, 'country', 'country', listing?.country || user.country);
     field(form, 'city', 'city', listing?.city || user.city);
-    field(form, 'pickupArea', 'pickupArea', request.listingKind === 'offer' ? listing?.area || '' : '');
-    field(form, 'dropoffArea', 'dropoffArea', request.listingKind === 'request' ? listing?.area || '' : '');
+    if (request.listingKind === 'offer') {
+      field(form, 'pickupArea', 'pickupArea', listing?.area || '');
+    } else {
+      field(form, 'dropoffArea', 'dropoffArea', listing?.area || '');
+    }
     const start = field(form, 'availableFrom', 'availableFrom', localInput(Date.now()), 'datetime-local');
     const postEnd = Date.parse(listing?.availableUntil || '');
     const endValue = Math.min(Date.now() + 3600000, Number.isFinite(postEnd) ? postEnd : Infinity);
@@ -1252,6 +1255,8 @@ document.addEventListener("keydown", event => {
     const { form, status } = view;
     const pickup = task.myDetailsSide === 'pickup';
     form.append(translated('p', 'privateHint', 'field-help'));
+    field(form, pickup ? 'pickupArea' : 'dropoffArea',
+      pickup ? 'pickupArea' : 'dropoffArea', pickup ? task.pickupArea : task.dropoffArea, 'text', 120);
     const address = field(form, pickup ? 'myPickup' : 'myDropoff', 'address',
       pickup ? task.pickupAddress : task.dropoffAddress, 'textarea', 500);
     address.minLength = 5;
